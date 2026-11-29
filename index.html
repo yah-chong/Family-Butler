@@ -158,21 +158,26 @@
       animation: popUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* iPhone 日期時間控制項避免因原生最小寬度超出卡片，內容靠左完整顯示 */
-    .schedule-datetime-input {
+    /* 統一表單輸入框與日期時間在 iPhone 上的高度、寬度與大字體 */
+    .schedule-field {
       display: block;
       width: 100%;
-      min-width: 0;
       max-width: 100%;
+      min-width: 0;
+      height: 54px;
+      padding: 0 1rem;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 50px;
       box-sizing: border-box;
-      padding-left: 0.5rem;
-      padding-right: 0.35rem;
-      text-align: left;
-      font-size: 16px;
+      -webkit-appearance: none;
+      appearance: none;
     }
+
     .schedule-datetime-input::-webkit-date-and-time-value {
       text-align: left;
-      margin-left: 0;
+      margin: 0;
+      padding: 0;
     }
   </style>
 </head>
@@ -1026,6 +1031,13 @@
     let scheduleServiceWorker = null;
     let scheduleReminderQueue = [];
 
+    // 取得本地即時時間字串 (格式: YYYY-MM-DDTHH:mm)，供 datetime-local 預設使用
+    function getLocalNowDatetimeString() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
     function scheduleDate(ev) {
       if (!ev.datetime) return null;
       const date = new Date(ev.datetime);
@@ -1074,18 +1086,49 @@
       const upcoming = active.filter(ev => scheduleDate(ev).getTime() >= now);
       const editing = appState.schedule.find(ev => Number(ev.id) === Number(editingScheduleId));
       const permission = 'Notification' in window ? Notification.permission : 'unsupported';
-      const notificationText = permission === 'granted'
-        ? '🔔 已允許通知。這個版本沒有背景推播伺服器，只在家庭管家保持前景開啟時檢查；切換 App、鎖定螢幕或關閉 App 時不會可靠送達。'
-        : permission === 'denied'
-          ? '通知權限目前被封鎖。請到 iPhone「設定」→「通知」檢查家庭管家網頁 App 的通知權限。'
-          : permission === 'unsupported'
-            ? '此瀏覽器不支援網頁通知。'
-            : '請先將網站加入 iPhone 主畫面，從圖示開啟後按「啟用到時通知」。目前提醒只在 App 保持前景開啟時檢查。';
-      const formDate = editing && editing.datetime ? escapeHTML(editing.datetime) : '';
+
+      // 預設帶入現在最即時的本地日期與時間
+      const formDate = editing && editing.datetime ? escapeHTML(editing.datetime) : getLocalNowDatetimeString();
       const formTitle = editing ? escapeHTML(editing.title) : '';
       const formTag = editing ? (editing.tag || '家庭') : '家庭';
       const formReminder = editing && editing.reminderMinutes !== undefined ? Number(editing.reminderMinutes) : 10;
       const formVisible = Boolean(editing || scheduleFormOpen);
+
+      // 精簡版通知狀態列（把原本占空間的說明收進可展開區塊，測試鈕縮小靠右）
+      let notificationBarHTML = '';
+      if (permission === 'granted') {
+        notificationBarHTML = `
+          <div class="p-3.5 rounded-2xl bg-amber-950/90 border border-amber-400/70 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="document.getElementById('notif-hint-detail').classList.toggle('hidden')"
+                class="flex items-center gap-1.5 text-left text-base font-bold text-amber-100">
+                <span>🔔 通知已開啟</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-white/15 text-amber-200">說明 ▾</span>
+              </button>
+              <button type="button" onclick="sendScheduleTestNotification()"
+                class="px-3.5 py-1.5 rounded-xl bg-sky-300 text-slate-950 font-black text-sm shrink-0 active:scale-95">
+                測試通知
+              </button>
+            </div>
+            <p id="notif-hint-detail" class="hidden text-sm leading-relaxed text-amber-100/90 pt-1 border-t border-white/10">
+              此版本無背景推播伺服器，需保持「家庭管家」在前景開啟才會準時跳出提醒；鎖定螢幕或關閉 App 時不會可靠送達。
+            </p>
+          </div>
+        `;
+      } else {
+        const msg = permission === 'denied'
+          ? '通知權限被封鎖，請至 iPhone「設定 → 通知」開啟家庭管家權限。'
+          : permission === 'unsupported'
+            ? '此瀏覽器不支援網頁通知。'
+            : '請先從 Safari「分享 → 加入主畫面」開啟後啟用通知。';
+        notificationBarHTML = `
+          <div class="p-3.5 rounded-2xl bg-amber-950 border border-amber-400 space-y-2.5">
+            <p class="text-base leading-relaxed font-bold text-white">${msg}</p>
+            ${permission === 'default' ? '<button onclick="enableScheduleNotifications()" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-base">啟用到時通知</button>' : ''}
+          </div>
+        `;
+      }
+
       const section = (title, list, empty, state) => `
         <section class="space-y-3">
           <h4 class="font-black text-xl">${title} <span class="inline-flex min-w-7 h-7 items-center justify-center rounded-full bg-slate-700 text-base text-white">${list.length}</span></h4>
@@ -1093,31 +1136,43 @@
         </section>`;
 
       return `
-        <div class="p-4 rounded-2xl bg-amber-950 border-2 border-amber-400 space-y-3">
-          <p class="text-base leading-relaxed font-bold text-white">${notificationText}</p>
-          ${permission !== 'granted' && permission !== 'denied' && permission !== 'unsupported' ? '<button onclick="enableScheduleNotifications()" class="px-5 py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-base">啟用到時通知</button>' : ''}
-          ${permission === 'granted' ? '<button onclick="sendScheduleTestNotification()" class="px-5 py-3 rounded-xl bg-sky-300 text-slate-950 font-black text-base">傳送測試通知</button>' : ''}
-          ${permission === 'default' && !isStandaloneApp() ? '<p class="text-base leading-relaxed text-amber-100">iPhone 操作：Safari 分享 → 加入主畫面 → 從主畫面開啟家庭管家，再按「啟用到時通知」。</p>' : ''}
-        </div>
+        ${notificationBarHTML}
         ${!formVisible ? '<button onclick="openScheduleForm()" class="w-full px-5 py-4 rounded-2xl bg-amber-500 text-slate-950 text-xl font-black shadow-lg">＋ 新增家庭提醒</button>' : ''}
-        <div class="${formVisible ? '' : 'hidden'} min-w-0 overflow-hidden p-4 rounded-2xl bg-[#F59E0B]/15 border-2 border-amber-500 space-y-4">
+        <div class="${formVisible ? '' : 'hidden'} min-w-0 overflow-hidden p-4 rounded-2xl bg-[#F59E0B]/15 border-2 border-amber-500 space-y-3.5">
           <h4 class="font-black text-xl">${editing ? '編輯提醒' : '新增家庭提醒'}</h4>
-          <input id="new-sch-title" type="text" value="${formTitle}" placeholder="提醒事項（如：帶媽媽回診）"
-            class="w-full px-4 py-3 rounded-2xl bg-slate-950 text-white placeholder-slate-300 border-2 border-slate-500 text-xl font-bold" />
-          <label class="block text-base font-black text-white">日期與時間</label>
-          <input id="new-sch-datetime" type="datetime-local" value="${formDate}"
-            class="schedule-datetime-input rounded-2xl bg-slate-950 text-white border-2 border-slate-500 font-bold" />
-          <div class="grid grid-cols-2 gap-2">
-            <select id="new-sch-tag" aria-label="提醒分類" class="min-w-0 px-3 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-lg font-bold">
+          
+          <div class="space-y-1.5">
+            <label for="new-sch-title" class="block text-base font-black text-white">提醒事項</label>
+            <input id="new-sch-title" type="text" value="${formTitle}" placeholder="如：帶媽媽回診"
+              class="schedule-field rounded-2xl bg-slate-950 text-white placeholder-slate-400 border-2 border-slate-500 focus:border-amber-400 focus:outline-none" />
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="new-sch-datetime" class="block text-base font-black text-white">日期與時間</label>
+              <button type="button" onclick="document.getElementById('new-sch-datetime').value = getLocalNowDatetimeString()"
+                class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white/15 text-amber-200 active:scale-95">
+                重設為現在時間
+              </button>
+            </div>
+            <input id="new-sch-datetime" type="datetime-local" value="${formDate}"
+              class="schedule-field schedule-datetime-input rounded-2xl bg-slate-950 text-white border-2 border-slate-500 focus:border-amber-400 focus:outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <select id="new-sch-tag" aria-label="提醒分類"
+              class="schedule-field rounded-2xl bg-slate-950 text-white border-2 border-slate-500 focus:border-amber-400 focus:outline-none">
               ${['家庭', '接送', '回診', '繳費', '工作', '其他'].map(tag => `<option value="${tag}" ${tag === formTag ? 'selected' : ''}>${tag}</option>`).join('')}
             </select>
-            <select id="new-sch-reminder" aria-label="提前提醒時間" class="min-w-0 px-3 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-base font-bold">
-              ${[[0,'準時提醒'],[10,'提前 10 分鐘'],[30,'提前 30 分鐘'],[60,'提前 1 小時'],[1440,'提前 1 天']].map(([mins,label]) => `<option value="${mins}" ${mins === formReminder ? 'selected' : ''}>${label}</option>`).join('')}
+            <select id="new-sch-reminder" aria-label="提前提醒時間"
+              class="schedule-field rounded-2xl bg-slate-950 text-white border-2 border-slate-500 focus:border-amber-400 focus:outline-none">
+              ${[[0,'準時提醒'],[10,'提前 10 分'],[30,'提前 30 分'],[60,'提前 1 小時'],[1440,'提前 1 天']].map(([mins,label]) => `<option value="${mins}" ${mins === formReminder ? 'selected' : ''}>${label}</option>`).join('')}
             </select>
           </div>
-          <div class="flex gap-2">
-            <button onclick="addScheduleItem()" class="flex-1 px-4 py-3 rounded-2xl bg-amber-500 text-slate-950 font-black text-lg">${editing ? '儲存修改' : '新增提醒'}</button>
-            <button onclick="cancelEditSchedule()" class="px-5 py-3 rounded-2xl bg-slate-700 text-white font-bold text-lg">取消</button>
+
+          <div class="flex gap-2.5 pt-1">
+            <button onclick="addScheduleItem()" class="flex-1 h-[54px] rounded-2xl bg-amber-500 text-slate-950 font-black text-lg active:scale-95">${editing ? '儲存修改' : '新增提醒'}</button>
+            <button onclick="cancelEditSchedule()" class="px-5 h-[54px] rounded-2xl bg-slate-700 text-white font-bold text-lg active:scale-95">取消</button>
           </div>
         </div>
         ${section('已逾期', overdue, '目前沒有逾期提醒。', 'active')}
@@ -1284,7 +1339,8 @@
             tag: `family-schedule-${event.id}`,
             data: { url: location.href }
           });
-          showPersistentScheduleReminder(event.title, `${formatScheduleDate(date)}\n${event.tag || '家庭提醒'}`);
+          showPersistentScheduleReminder(event.title, `${formatScheduleDate(date)}
+${event.tag || '家庭提醒'}`);
           event.notifiedFor = event.datetime;
           changed = true;
         } catch (error) {
