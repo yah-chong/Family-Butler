@@ -1098,55 +1098,131 @@
       openModule('expenses');
     }
 
-    // 4. 常用聯絡人模組 HTML（支援真實 tel: 一鍵撥號）
+    // 4. 常用聯絡人模組（撥打、簡訊、編輯、刪除與卡片顏色）
+    const CONTACT_COLORS = [
+      { label: '藍色', value: 'from-[#2563EB] to-[#3B82F6]' },
+      { label: '粉紅', value: 'from-[#EC4899] to-[#F43F5E]' },
+      { label: '綠色', value: 'from-[#10B981] to-[#059669]' },
+      { label: '紫色', value: 'from-[#8B5CF6] to-[#6366F1]' },
+      { label: '橘色', value: 'from-[#F59E0B] to-[#F97316]' },
+      { label: '紅色', value: 'from-[#FF3B30] to-[#DC2626]' }
+    ];
+    let editingContactId = null;
+
     function renderContactsModuleHTML() {
-      const listHTML = appState.contacts.map(c => `
-        <div class="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r ${c.color} text-white shadow-md">
-          <div class="min-w-0 pr-2">
-            <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full">${escapeHTML(c.role)}</span>
-            <h4 class="text-xl font-black mt-1 truncate">${escapeHTML(c.name)}</h4>
-            <p class="text-base font-bold opacity-90">${escapeHTML(c.phone)}</p>
+      const listHTML = appState.contacts.map(c => {
+        const phoneLink = String(c.phone || '').replace(/[^+\d]/g, '');
+        const color = CONTACT_COLORS.some(option => option.value === c.color)
+          ? c.color
+          : CONTACT_COLORS[3].value;
+        const encodedPhone = encodeURIComponent(phoneLink);
+        return `
+          <div class="p-4 rounded-2xl bg-gradient-to-r ${color} text-white shadow-md">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full">${escapeHTML(c.role || '親友聯絡')}</span>
+                <h4 class="text-xl font-black mt-1 truncate">${escapeHTML(c.name)}</h4>
+                <p class="text-base font-bold opacity-90">${escapeHTML(c.phone)}</p>
+              </div>
+              <div class="flex gap-2 shrink-0">
+                <a href="tel:${encodedPhone}" aria-label="撥打${escapeHTML(c.name)}"
+                  class="px-3 py-2.5 rounded-xl bg-white text-gray-900 font-black shadow active:scale-95 transition flex items-center gap-1">
+                  📞 <span>撥打</span>
+                </a>
+                <a href="sms:${encodedPhone}" aria-label="傳簡訊給${escapeHTML(c.name)}"
+                  class="px-3 py-2.5 rounded-xl bg-[#DBEAFE] text-blue-900 font-black shadow active:scale-95 transition flex items-center gap-1">
+                  💬 <span>簡訊</span>
+                </a>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-3 pt-3 border-t border-white/20">
+              <button onclick="editContactItem(${Number(c.id)})" class="px-3 py-1.5 rounded-lg bg-black/20 font-bold text-sm active:scale-95">編輯</button>
+              <button onclick="deleteContactItem(${Number(c.id)})" class="px-3 py-1.5 rounded-lg bg-red-950/35 font-bold text-sm active:scale-95">刪除</button>
+            </div>
           </div>
-          <a href="tel:${escapeHTML(c.phone)}"
-            class="px-5 py-3 rounded-2xl bg-white text-gray-900 font-black text-lg shadow-lg active:scale-95 transition shrink-0 flex items-center gap-1.5">
-            <span>📞</span> 撥打
-          </a>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+
+      const editingContact = appState.contacts.find(c => Number(c.id) === Number(editingContactId));
+      const formName = editingContact ? escapeHTML(editingContact.name) : '';
+      const formRole = editingContact ? escapeHTML(editingContact.role || '親友聯絡') : '親友聯絡';
+      const formPhone = editingContact ? escapeHTML(editingContact.phone) : '';
+      const formColor = editingContact && CONTACT_COLORS.some(option => option.value === editingContact.color)
+        ? editingContact.color
+        : CONTACT_COLORS[3].value;
 
       return `
         <div class="space-y-3">
-          ${listHTML}
+          ${listHTML || '<p class="text-center py-6 opacity-70 font-bold">目前沒有聯絡人，新增一位吧！</p>'}
         </div>
-        <div class="pt-3 border-t border-white/10 space-y-2">
-          <p class="text-sm font-bold opacity-80">➕ 新增常用聯絡電話</p>
-          <div class="flex gap-2">
-            <input id="new-contact-name" type="text" placeholder="稱謂（如：大伯）"
-              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
-            <input id="new-contact-phone" type="tel" placeholder="電話號碼"
-              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
-            <button onclick="addContactItem()" class="px-4 py-2.5 rounded-xl bg-[#EC4899] text-white font-black shrink-0">
-              加入
-            </button>
+        <div class="pt-3 border-t border-white/10 space-y-3">
+          <p class="text-sm font-bold opacity-80">${editingContact ? '✏️ 編輯聯絡人' : '➕ 新增常用聯絡電話'}</p>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="new-contact-name" type="text" placeholder="姓名或稱謂（如：大伯）" value="${formName}"
+              class="min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
+            <input id="new-contact-role" type="text" placeholder="分類（如：家人）" value="${formRole}"
+              class="min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
+            <input id="new-contact-phone" type="tel" inputmode="tel" placeholder="電話號碼" value="${formPhone}"
+              class="min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
+            <select id="new-contact-color" aria-label="聯絡人卡片顏色"
+              class="min-w-0 px-3.5 py-2.5 rounded-xl bg-[#282B3A] border border-white/20 text-base font-bold">
+              ${CONTACT_COLORS.map(option => `<option value="${option.value}" ${option.value === formColor ? 'selected' : ''}>${option.label}</option>`).join('')}
+            </select>
           </div>
+          <div class="flex gap-2">
+            <button onclick="addContactItem()" class="flex-1 px-4 py-3 rounded-xl bg-[#EC4899] text-white font-black active:scale-[0.98]">${editingContact ? '儲存修改' : '加入聯絡人'}</button>
+            ${editingContact ? '<button onclick="cancelEditContact()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button>' : ''}
+          </div>
+          <p class="text-xs opacity-70">簡訊按鈕會開啟手機的訊息 App，請在訊息 App 中確認後送出。</p>
         </div>
       `;
     }
 
     function addContactItem() {
       const name = document.getElementById('new-contact-name').value.trim();
+      const role = document.getElementById('new-contact-role').value.trim() || '親友聯絡';
       const phone = document.getElementById('new-contact-phone').value.trim();
-      if (!name || !phone) return;
-      appState.contacts.push({
-        id: Date.now(),
-        name,
-        role: '親友聯絡',
-        phone,
-        color: 'from-[#8B5CF6] to-[#6366F1]'
-      });
+      const color = document.getElementById('new-contact-color').value;
+      if (!name || !phone) {
+        showToast('請輸入聯絡人姓名和電話');
+        return;
+      }
+      if (editingContactId !== null) {
+        const contact = appState.contacts.find(c => Number(c.id) === Number(editingContactId));
+        if (contact) Object.assign(contact, { name, role, phone, color });
+        editingContactId = null;
+        saveState();
+        openModule('contacts');
+        showToast('聯絡人資料已更新');
+        return;
+      }
+      appState.contacts.push({ id: Date.now(), name, role, phone, color });
       saveState();
       openModule('contacts');
       showToast(`已新增聯絡人：${name}`);
+    }
+
+    function editContactItem(id) {
+      if (!appState.contacts.some(c => Number(c.id) === Number(id))) return;
+      editingContactId = id;
+      openModule('contacts');
+      document.getElementById('new-contact-name').focus();
+    }
+
+    function cancelEditContact() {
+      editingContactId = null;
+      openModule('contacts');
+    }
+
+    function deleteContactItem(id) {
+      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
+      if (!contact) return;
+      if (!confirm(`確定要刪除「${contact.name}」嗎？`)) return;
+      if (Number(editingContactId) === Number(id)) editingContactId = null;
+      appState.contacts = appState.contacts.filter(c => Number(c.id) !== Number(id));
+      saveState();
+      openModule('contacts');
+      showToast(`已刪除聯絡人：${contact.name}`);
     }
 
     /**
