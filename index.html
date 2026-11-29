@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="家庭管家" />
@@ -1022,15 +1022,15 @@
         <div class="p-4 rounded-2xl border ${border}">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <span class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-black ${overdue ? 'bg-red-500' : 'bg-[#F59E0B]'} text-white mb-1">${statusLabel}</span>
-              <p class="text-sm font-bold opacity-80">${when}</p>
-              <p class="text-lg font-bold break-words ${ev.done ? 'line-through' : ''}">${escapeHTML(ev.title)}</p>
-              ${ev.reminderMinutes !== undefined && !ev.done ? `<p class="text-xs opacity-70 mt-1">${Number(ev.reminderMinutes) === 0 ? '準時提醒' : `提前 ${Number(ev.reminderMinutes) >= 1440 ? '1 天' : `${Number(ev.reminderMinutes)} 分鐘`}提醒`}</p>` : ''}
+              <span class="inline-block px-3 py-1 rounded-lg text-base font-black ${overdue ? 'bg-red-600' : ev.done ? 'bg-slate-600' : 'bg-amber-600'} text-white mb-1">${statusLabel}</span>
+              <p class="text-base font-bold text-white">${when}</p>
+              <p class="text-xl font-black break-words ${ev.done ? 'line-through' : ''}">${escapeHTML(ev.title)}</p>
+              ${ev.reminderMinutes !== undefined && !ev.done ? `<p class="text-base font-bold text-white/90 mt-1">${Number(ev.reminderMinutes) === 0 ? '準時提醒' : `提前 ${Number(ev.reminderMinutes) >= 1440 ? '1 天' : `${Number(ev.reminderMinutes)} 分鐘`}提醒`}</p>` : ''}
             </div>
           </div>
           <div class="flex justify-end gap-2 mt-3 pt-3 border-t border-white/10">
-            ${!ev.done ? `<button onclick="editScheduleItem(${Number(ev.id)})" class="px-3 py-2 rounded-xl bg-white/10 font-bold text-sm">編輯</button><button onclick="completeScheduleItem(${Number(ev.id)})" class="px-3 py-2 rounded-xl bg-[#10B981] text-white font-bold text-sm">完成 ✓</button>` : ''}
-            <button onclick="deleteScheduleItem(${Number(ev.id)})" class="px-3 py-2 rounded-xl bg-red-500/20 text-red-300 font-bold text-sm">刪除</button>
+            ${!ev.done ? `<button onclick="editScheduleItem(${Number(ev.id)})" class="px-4 py-2.5 rounded-xl bg-slate-700 text-white font-bold text-base">編輯</button><button onclick="completeScheduleItem(${Number(ev.id)})" class="px-4 py-2.5 rounded-xl bg-emerald-700 text-white font-black text-base">完成 ✓</button>` : ''}
+            <button onclick="deleteScheduleItem(${Number(ev.id)})" class="px-4 py-2.5 rounded-xl bg-red-800 text-white font-bold text-base">刪除</button>
           </div>
         </div>
       `;
@@ -1047,46 +1047,47 @@
       const editing = appState.schedule.find(ev => Number(ev.id) === Number(editingScheduleId));
       const permission = 'Notification' in window ? Notification.permission : 'unsupported';
       const notificationText = permission === 'granted'
-        ? '🔔 通知已允許：提醒時間到時，頁面開啟中會顯示通知。'
+        ? '🔔 已允許通知。這個版本沒有背景推播伺服器，只在家庭管家保持前景開啟時檢查；切換 App、鎖定螢幕或關閉 App 時不會可靠送達。'
         : permission === 'denied'
-          ? '通知已被瀏覽器封鎖，請到 iPhone「設定」中允許家庭管家的通知。'
+          ? '通知權限目前被封鎖。請到 iPhone「設定」→「通知」檢查家庭管家網頁 App 的通知權限。'
           : permission === 'unsupported'
             ? '此瀏覽器不支援網頁通知。'
-            : '在 iPhone 上請先將網站加入主畫面，再於此啟用通知。';
+            : '請先將網站加入 iPhone 主畫面，從圖示開啟後按「啟用到時通知」。目前提醒只在 App 保持前景開啟時檢查。';
       const formDate = editing && editing.datetime ? escapeHTML(editing.datetime) : '';
       const formTitle = editing ? escapeHTML(editing.title) : '';
       const formTag = editing ? (editing.tag || '家庭') : '家庭';
       const formReminder = editing && editing.reminderMinutes !== undefined ? Number(editing.reminderMinutes) : 10;
       const section = (title, list, empty, state) => `
-        <section class="space-y-2">
-          <h4 class="font-black text-base">${title} <span class="opacity-60">${list.length}</span></h4>
-          ${list.length ? list.map(ev => renderScheduleItem(ev, state)).join('') : `<p class="text-sm opacity-60 px-1">${empty}</p>`}
+        <section class="space-y-3">
+          <h4 class="font-black text-xl">${title} <span class="inline-flex min-w-7 h-7 items-center justify-center rounded-full bg-slate-700 text-base text-white">${list.length}</span></h4>
+          ${list.length ? list.map(ev => renderScheduleItem(ev, state)).join('') : `<p class="text-base text-slate-300 px-1">${empty}</p>`}
         </section>`;
 
       return `
-        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-          <p class="text-sm font-bold">${notificationText}</p>
-          ${permission !== 'granted' && permission !== 'denied' && permission !== 'unsupported' ? '<button onclick="enableScheduleNotifications()" class="px-4 py-2 rounded-xl bg-[#F59E0B] text-white font-bold">啟用到時通知</button>' : ''}
-          ${permission === 'default' && !isStandaloneApp() ? '<p class="text-xs opacity-70">iPhone 操作：Safari 分享 → 加入主畫面 → 從主畫面開啟家庭管家，再按「啟用到時通知」。</p>' : ''}
+        <div class="p-4 rounded-2xl bg-amber-950 border-2 border-amber-400 space-y-3">
+          <p class="text-base leading-relaxed font-bold text-white">${notificationText}</p>
+          ${permission !== 'granted' && permission !== 'denied' && permission !== 'unsupported' ? '<button onclick="enableScheduleNotifications()" class="px-5 py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-base">啟用到時通知</button>' : ''}
+          ${permission === 'granted' ? '<button onclick="sendScheduleTestNotification()" class="px-5 py-3 rounded-xl bg-sky-300 text-slate-950 font-black text-base">傳送測試通知</button>' : ''}
+          ${permission === 'default' && !isStandaloneApp() ? '<p class="text-base leading-relaxed text-amber-100">iPhone 操作：Safari 分享 → 加入主畫面 → 從主畫面開啟家庭管家，再按「啟用到時通知」。</p>' : ''}
         </div>
-        <div class="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 space-y-3">
-          <h4 class="font-black">${editing ? '編輯提醒' : '新增家庭提醒'}</h4>
+        <div class="p-4 rounded-2xl bg-[#F59E0B]/15 border-2 border-amber-500 space-y-4">
+          <h4 class="font-black text-xl">${editing ? '編輯提醒' : '新增家庭提醒'}</h4>
           <input id="new-sch-title" type="text" value="${formTitle}" placeholder="提醒事項（如：帶媽媽回診）"
-            class="w-full px-4 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold" />
-          <label class="block text-sm font-bold opacity-80">日期與時間</label>
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950 text-white placeholder-slate-300 border-2 border-slate-500 text-xl font-bold" />
+          <label class="block text-base font-black text-white">日期與時間</label>
           <input id="new-sch-datetime" type="datetime-local" value="${formDate}"
-            class="w-full px-4 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold" />
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-lg font-bold" />
           <div class="grid grid-cols-2 gap-2">
-            <select id="new-sch-tag" class="min-w-0 px-3 py-3 rounded-2xl bg-[#282B3A] border border-white/20 text-base font-bold">
+            <select id="new-sch-tag" aria-label="提醒分類" class="min-w-0 px-3 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-lg font-bold">
               ${['家庭', '接送', '回診', '繳費', '工作', '其他'].map(tag => `<option value="${tag}" ${tag === formTag ? 'selected' : ''}>${tag}</option>`).join('')}
             </select>
-            <select id="new-sch-reminder" class="min-w-0 px-3 py-3 rounded-2xl bg-[#282B3A] border border-white/20 text-sm font-bold">
+            <select id="new-sch-reminder" aria-label="提前提醒時間" class="min-w-0 px-3 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-base font-bold">
               ${[[0,'準時提醒'],[10,'提前 10 分鐘'],[30,'提前 30 分鐘'],[60,'提前 1 小時'],[1440,'提前 1 天']].map(([mins,label]) => `<option value="${mins}" ${mins === formReminder ? 'selected' : ''}>${label}</option>`).join('')}
             </select>
           </div>
           <div class="flex gap-2">
-            <button onclick="addScheduleItem()" class="flex-1 px-4 py-3 rounded-2xl bg-[#F59E0B] text-white font-black">${editing ? '儲存修改' : '新增提醒'}</button>
-            ${editing ? '<button onclick="cancelEditSchedule()" class="px-4 py-3 rounded-2xl bg-white/15 font-bold">取消</button>' : ''}
+            <button onclick="addScheduleItem()" class="flex-1 px-4 py-3 rounded-2xl bg-amber-500 text-slate-950 font-black text-lg">${editing ? '儲存修改' : '新增提醒'}</button>
+            ${editing ? '<button onclick="cancelEditSchedule()" class="px-5 py-3 rounded-2xl bg-slate-700 text-white font-bold text-lg">取消</button>' : ''}
           </div>
         </div>
         ${section('已逾期', overdue, '目前沒有逾期提醒。', 'active')}
@@ -1185,6 +1186,26 @@
       } catch (error) {
         console.error('啟用通知失敗:', error);
         showToast('通知啟用失敗，請確認網站以 HTTPS 開啟');
+      }
+    }
+
+    async function sendScheduleTestNotification() {
+      if (!isStandaloneApp()) {
+        showToast('請從 iPhone 主畫面圖示開啟家庭管家再測試');
+        return;
+      }
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.showNotification('家庭管家測試通知', {
+          body: '如果您看見這則通知，iPhone 已允許家庭管家顯示通知。',
+          icon: './icon.svg',
+          badge: './icon.svg',
+          tag: 'family-butler-test'
+        });
+        showToast('已送出測試通知，請查看通知中心');
+      } catch (error) {
+        console.error('測試通知失敗:', error);
+        showToast('測試通知失敗，請檢查 iPhone 通知權限');
       }
     }
 
