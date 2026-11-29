@@ -157,6 +157,23 @@
     .animate-popup {
       animation: popUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+
+    /* iPhone 日期時間控制項避免因原生最小寬度超出卡片，內容靠左完整顯示 */
+    .schedule-datetime-input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding-left: 0.5rem;
+      padding-right: 0.35rem;
+      text-align: left;
+      font-size: 16px;
+    }
+    .schedule-datetime-input::-webkit-date-and-time-value {
+      text-align: left;
+      margin-left: 0;
+    }
   </style>
 </head>
 <body class="theme-dark select-none">
@@ -535,8 +552,17 @@
 
   <!-- E. 全域無干擾通知吐司 (Toast Message Box，取代 alert) -->
   <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300">
-    <div id="toast-text" class="px-5 py-3 rounded-full bg-[#10B981] text-white font-black text-base shadow-2xl border border-white/25 whitespace-nowrap">
+    <div id="toast-text" class="w-[calc(100vw-2rem)] max-w-lg px-5 py-4 rounded-2xl bg-[#10B981] text-white font-black text-lg leading-relaxed text-center shadow-2xl border border-white/25 whitespace-normal">
       操作成功！
+    </div>
+  </div>
+
+  <!-- 到時提醒確認視窗：需要使用者按「確定」才會關閉 -->
+  <div id="schedule-reminder-dialog" class="fixed inset-0 z-[80] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-5" role="alertdialog" aria-modal="true" aria-labelledby="schedule-reminder-title" aria-describedby="schedule-reminder-body">
+    <div class="w-full max-w-sm rounded-3xl p-6 border-2 border-amber-400 bg-[#1E202B] shadow-2xl space-y-4">
+      <h2 id="schedule-reminder-title" class="text-2xl font-black text-white">⏰ 家庭提醒</h2>
+      <p id="schedule-reminder-body" class="text-xl leading-relaxed font-bold text-white break-words"></p>
+      <button id="schedule-reminder-confirm" onclick="confirmScheduleReminder()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 text-xl font-black">確定</button>
     </div>
   </div>
 
@@ -995,8 +1021,10 @@
 
     // 2. 家庭提醒清單（本機保存、日期排序、編輯/完成/刪除與頁面開啟時通知）
     let editingScheduleId = null;
+    let scheduleFormOpen = false;
     let scheduleNotificationTimer = null;
     let scheduleServiceWorker = null;
+    let scheduleReminderQueue = [];
 
     function scheduleDate(ev) {
       if (!ev.datetime) return null;
@@ -1057,6 +1085,7 @@
       const formTitle = editing ? escapeHTML(editing.title) : '';
       const formTag = editing ? (editing.tag || '家庭') : '家庭';
       const formReminder = editing && editing.reminderMinutes !== undefined ? Number(editing.reminderMinutes) : 10;
+      const formVisible = Boolean(editing || scheduleFormOpen);
       const section = (title, list, empty, state) => `
         <section class="space-y-3">
           <h4 class="font-black text-xl">${title} <span class="inline-flex min-w-7 h-7 items-center justify-center rounded-full bg-slate-700 text-base text-white">${list.length}</span></h4>
@@ -1070,13 +1099,14 @@
           ${permission === 'granted' ? '<button onclick="sendScheduleTestNotification()" class="px-5 py-3 rounded-xl bg-sky-300 text-slate-950 font-black text-base">傳送測試通知</button>' : ''}
           ${permission === 'default' && !isStandaloneApp() ? '<p class="text-base leading-relaxed text-amber-100">iPhone 操作：Safari 分享 → 加入主畫面 → 從主畫面開啟家庭管家，再按「啟用到時通知」。</p>' : ''}
         </div>
-        <div class="p-4 rounded-2xl bg-[#F59E0B]/15 border-2 border-amber-500 space-y-4">
+        ${!formVisible ? '<button onclick="openScheduleForm()" class="w-full px-5 py-4 rounded-2xl bg-amber-500 text-slate-950 text-xl font-black shadow-lg">＋ 新增家庭提醒</button>' : ''}
+        <div class="${formVisible ? '' : 'hidden'} min-w-0 overflow-hidden p-4 rounded-2xl bg-[#F59E0B]/15 border-2 border-amber-500 space-y-4">
           <h4 class="font-black text-xl">${editing ? '編輯提醒' : '新增家庭提醒'}</h4>
           <input id="new-sch-title" type="text" value="${formTitle}" placeholder="提醒事項（如：帶媽媽回診）"
             class="w-full px-4 py-3 rounded-2xl bg-slate-950 text-white placeholder-slate-300 border-2 border-slate-500 text-xl font-bold" />
           <label class="block text-base font-black text-white">日期與時間</label>
           <input id="new-sch-datetime" type="datetime-local" value="${formDate}"
-            class="w-full px-4 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-lg font-bold" />
+            class="schedule-datetime-input rounded-2xl bg-slate-950 text-white border-2 border-slate-500 font-bold" />
           <div class="grid grid-cols-2 gap-2">
             <select id="new-sch-tag" aria-label="提醒分類" class="min-w-0 px-3 py-3 rounded-2xl bg-slate-950 text-white border-2 border-slate-500 text-lg font-bold">
               ${['家庭', '接送', '回診', '繳費', '工作', '其他'].map(tag => `<option value="${tag}" ${tag === formTag ? 'selected' : ''}>${tag}</option>`).join('')}
@@ -1087,7 +1117,7 @@
           </div>
           <div class="flex gap-2">
             <button onclick="addScheduleItem()" class="flex-1 px-4 py-3 rounded-2xl bg-amber-500 text-slate-950 font-black text-lg">${editing ? '儲存修改' : '新增提醒'}</button>
-            ${editing ? '<button onclick="cancelEditSchedule()" class="px-5 py-3 rounded-2xl bg-slate-700 text-white font-bold text-lg">取消</button>' : ''}
+            <button onclick="cancelEditSchedule()" class="px-5 py-3 rounded-2xl bg-slate-700 text-white font-bold text-lg">取消</button>
           </div>
         </div>
         ${section('已逾期', overdue, '目前沒有逾期提醒。', 'active')}
@@ -1110,7 +1140,12 @@
         showToast('請填寫提醒事項、日期和時間');
         return;
       }
-      if (scheduleDate({ datetime }).getTime() <= Date.now() && editingScheduleId === null) {
+      const chosenDate = scheduleDate({ datetime });
+      if (!chosenDate) {
+        showToast('日期或時間格式無效，請重新選擇');
+        return;
+      }
+      if (chosenDate.getTime() <= Date.now() && editingScheduleId === null) {
         showToast('請選擇未來的日期與時間');
         return;
       }
@@ -1119,12 +1154,14 @@
         if (!event) { editingScheduleId = null; return; }
         Object.assign(event, { title, datetime, tag, reminderMinutes, time: datetime, notifiedFor: null });
         editingScheduleId = null;
+        scheduleFormOpen = false;
         saveState();
         openModule('schedule');
         showToast('家庭提醒已更新');
         return;
       }
       appState.schedule.push({ id: Date.now(), title, datetime, time: datetime, tag, reminderMinutes, done: false, notifiedFor: null });
+      scheduleFormOpen = false;
       saveState();
       openModule('schedule');
       showToast('已新增家庭提醒');
@@ -1133,12 +1170,21 @@
     function editScheduleItem(id) {
       if (!appState.schedule.some(ev => Number(ev.id) === Number(id))) return;
       editingScheduleId = id;
+      scheduleFormOpen = true;
+      openModule('schedule');
+      document.getElementById('new-sch-title').focus();
+    }
+
+    function openScheduleForm() {
+      editingScheduleId = null;
+      scheduleFormOpen = true;
       openModule('schedule');
       document.getElementById('new-sch-title').focus();
     }
 
     function cancelEditSchedule() {
       editingScheduleId = null;
+      scheduleFormOpen = false;
       openModule('schedule');
     }
 
@@ -1147,7 +1193,10 @@
       if (!event) return;
       event.done = true;
       event.completedAt = new Date().toISOString();
-      if (Number(editingScheduleId) === Number(id)) editingScheduleId = null;
+      if (Number(editingScheduleId) === Number(id)) {
+        editingScheduleId = null;
+        scheduleFormOpen = false;
+      }
       saveState();
       openModule('schedule');
       showToast('已標記完成');
@@ -1157,7 +1206,10 @@
       const event = appState.schedule.find(ev => Number(ev.id) === Number(id));
       if (!event || !confirm(`確定刪除「${event.title}」嗎？`)) return;
       appState.schedule = appState.schedule.filter(ev => Number(ev.id) !== Number(id));
-      if (Number(editingScheduleId) === Number(id)) editingScheduleId = null;
+      if (Number(editingScheduleId) === Number(id)) {
+        editingScheduleId = null;
+        scheduleFormOpen = false;
+      }
       saveState();
       openModule('schedule');
       showToast('提醒已刪除');
@@ -1202,7 +1254,7 @@
           badge: './icon.svg',
           tag: 'family-butler-test'
         });
-        showToast('已送出測試通知，請查看通知中心');
+        showPersistentScheduleReminder('家庭管家通知測試', '如果您看見這個視窗，表示提醒內容會留在畫面上，直到您按下「確定」。也請查看 iPhone 通知中心是否收到系統通知。');
       } catch (error) {
         console.error('測試通知失敗:', error);
         showToast('測試通知失敗，請檢查 iPhone 通知權限');
@@ -1232,6 +1284,7 @@
             tag: `family-schedule-${event.id}`,
             data: { url: location.href }
           });
+          showPersistentScheduleReminder(event.title, `${formatScheduleDate(date)}\n${event.tag || '家庭提醒'}`);
           event.notifiedFor = event.datetime;
           changed = true;
         } catch (error) {
@@ -1239,6 +1292,30 @@
         }
       }
       if (changed) saveState();
+    }
+
+    function showPersistentScheduleReminder(title, details) {
+      scheduleReminderQueue.push({ title, details });
+      if (scheduleReminderQueue.length > 1) return;
+      renderPersistentScheduleReminder();
+    }
+
+    function renderPersistentScheduleReminder() {
+      const current = scheduleReminderQueue[0];
+      const dialog = document.getElementById('schedule-reminder-dialog');
+      if (!current || !dialog) {
+        if (dialog) dialog.classList.add('hidden');
+        return;
+      }
+      document.getElementById('schedule-reminder-title').textContent = `⏰ ${current.title}`;
+      document.getElementById('schedule-reminder-body').textContent = current.details;
+      dialog.classList.remove('hidden');
+      document.getElementById('schedule-reminder-confirm').focus();
+    }
+
+    function confirmScheduleReminder() {
+      scheduleReminderQueue.shift();
+      renderPersistentScheduleReminder();
     }
 
     function startScheduleNotificationChecks() {
@@ -1592,7 +1669,7 @@
       toastTimer = setTimeout(() => {
         box.classList.remove('opacity-100', 'translate-y-0');
         box.classList.add('opacity-0', '-translate-y-2');
-      }, 2400);
+      }, 5000);
     }
 
     function escapeHTML(str) {
