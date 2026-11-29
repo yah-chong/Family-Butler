@@ -1,1 +1,1336 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="家庭管家" />
+  <meta name="theme-color" content="#12131A" />
+  <title>家庭管家 - Family Butler</title>
 
+  <!-- 動態生成 Apple Touch Icon 的佔位標籤 -->
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+  <link id="favicon-icon" rel="icon" type="image/png" href="" />
+
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- 載入 Google Fonts (Noto Sans TC 繁體中文大字體優化) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* 全局字體與基礎設定 */
+    * {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* 主題色彩變數：預設為高對比炫彩深色（最能襯托珊瑚紅管家與高飽和卡片），可一鍵切換為陽光鮮明淺色 */
+    body.theme-dark {
+      background-color: #111218;
+      color: #FFFFFF;
+      --bg-surface: #1E202B;
+      --bg-surface-elevated: #282B3A;
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --text-muted: #CBD5E1;
+      --pill-bg: #2E3039;
+      --pill-border: #6E717D;
+      --bottom-bar-bg: rgba(26, 28, 37, 0.94);
+    }
+
+    body.theme-light {
+      background-color: #FFFBEB; /* 溫暖明亮奶油黃底 */
+      color: #111827;
+      --bg-surface: #FFFFFF;
+      --bg-surface-elevated: #FEF3C7;
+      --border-subtle: rgba(17, 24, 39, 0.12);
+      --text-muted: #4B5563;
+      --pill-bg: #2B2D35;
+      --pill-border: #8E929F;
+      --bottom-bar-bg: rgba(255, 255, 255, 0.95);
+    }
+
+    /* 還原圖片中的「家庭管家」膠囊標題框 */
+    .butler-header-pill {
+      background: linear-gradient(180deg, #3D3F47 0%, #2C2E35 100%);
+      border: 2.5px solid #8A8D98;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+    }
+
+    /* 珊瑚紅圓角方塊吉祥物動畫 */
+    @keyframes mascotFloat {
+      0%, 100% {
+        transform: rotate(-11deg) translateY(0px) scale(1);
+      }
+      50% {
+        transform: rotate(-8deg) translateY(-7px) scale(1.03);
+      }
+    }
+
+    @keyframes mascotTalk {
+      0%, 100% {
+        transform: rotate(-10deg) scale(1);
+      }
+      25% {
+        transform: rotate(-5deg) scale(1.08, 0.95);
+      }
+      50% {
+        transform: rotate(-14deg) scale(0.96, 1.07);
+      }
+      75% {
+        transform: rotate(-7deg) scale(1.05, 0.97);
+      }
+    }
+
+    @keyframes eyeBlink {
+      0%, 92%, 100% {
+        transform: scaleY(1);
+      }
+      95% {
+        transform: scaleY(0.1);
+      }
+    }
+
+    .mascot-body {
+      animation: mascotFloat 3.6s ease-in-out infinite;
+      transform-origin: center center;
+      filter: drop-shadow(0 14px 28px rgba(255, 59, 48, 0.45));
+      transition: filter 0.3s ease;
+    }
+
+    .mascot-body.talking {
+      animation: mascotTalk 0.55s ease-in-out infinite;
+      filter: drop-shadow(0 16px 34px rgba(255, 214, 10, 0.65));
+    }
+
+    .mascot-eye {
+      transform-origin: center center;
+      animation: eyeBlink 4.5s infinite;
+    }
+
+    /* 底部聲波跳動動畫 */
+    @keyframes waveBar {
+      0%, 100% { height: 6px; }
+      50% { height: 20px; }
+    }
+
+    .wave-active span:nth-child(1) { animation: waveBar 0.5s infinite 0.0s; }
+    .wave-active span:nth-child(2) { animation: waveBar 0.5s infinite 0.1s; }
+    .wave-active span:nth-child(3) { animation: waveBar 0.5s infinite 0.2s; }
+    .wave-active span:nth-child(4) { animation: waveBar 0.5s infinite 0.15s; }
+    .wave-active span:nth-child(5) { animation: waveBar 0.5s infinite 0.05s; }
+
+    /* 隱藏捲軸但保留滾動功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 彈窗進場動畫 */
+    @keyframes popUp {
+      from {
+        opacity: 0;
+        transform: translateY(24px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-popup {
+      animation: popUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="theme-dark select-none">
+
+  <!-- 頂部功能導覽列（日期、主題切換、擴充中心、iPhone安裝教學） -->
+  <header class="sticky top-0 z-30 px-4 pt-3 pb-2 backdrop-blur-md bg-opacity-80 flex items-center justify-between border-b border-white/10" style="background-color: var(--bottom-bar-bg);">
+    <div class="flex items-center gap-2">
+      <span class="inline-block w-3.5 h-3.5 rounded-full bg-[#10B981] animate-pulse"></span>
+      <span id="today-date" class="text-base sm:text-lg font-bold tracking-wide">載入日期中...</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- 主題切換按鈕（高彩暗黑 / 陽光鮮亮） -->
+      <button id="theme-toggle-btn" onclick="toggleTheme()" aria-label="切換色彩模式"
+        class="px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md active:scale-95 transition">
+        <span id="theme-icon">☀️</span>
+        <span id="theme-label">亮彩</span>
+      </button>
+
+      <!-- 未來擴充中心按鈕 -->
+      <button onclick="openModal('extensions-modal')"
+        class="px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-white shadow-md active:scale-95 transition">
+        <span>🧩</span>
+        <span>擴充</span>
+      </button>
+
+      <!-- iPhone 加入主畫面教學按鈕 (?) -->
+      <button onclick="openModal('ios-guide-modal')" aria-label="iPhone安裝教學"
+        class="w-10 h-10 rounded-2xl font-black text-lg flex items-center justify-center bg-[#0EA5E9] text-white shadow-md active:scale-95 transition">
+        ?
+      </button>
+    </div>
+  </header>
+
+  <!-- 主畫面內容容器 -->
+  <main class="max-w-xl mx-auto px-4 pt-4 pb-6 space-y-6">
+
+    <!-- 1. 經典「家庭管家」膠囊標題 + 珊瑚紅吉祥物互動區 -->
+    <section class="flex flex-col items-center text-center pt-1">
+      <!-- 還原圖片的「家庭管家」大膠囊標題 -->
+      <div class="butler-header-pill w-full max-w-sm py-3.5 px-8 rounded-full mb-5 flex items-center justify-center">
+        <h1 class="text-3xl sm:text-4xl font-black tracking-[0.18em] text-white drop-shadow">
+          家庭管家
+        </h1>
+      </div>
+
+      <!-- 珊瑚紅圓角方塊吉祥物 SVG（點擊可互動說話） -->
+      <div onclick="pokeMascot()" role="button" tabindex="0" aria-label="點擊家庭管家"
+        class="relative cursor-pointer my-1 active:scale-95 transition-transform">
+        <!-- 背景柔和光暈 -->
+        <div class="absolute inset-0 rounded-full blur-2xl opacity-45 bg-gradient-to-tr from-[#FF3B30] via-[#FF9500] to-[#FF2D55] scale-110"></div>
+        
+        <svg id="mascot-svg" class="mascot-body w-36 h-36 sm:w-44 sm:h-44 relative z-10" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- 珊瑚紅微胖圓角方塊身體 -->
+          <rect x="22" y="22" width="156" height="156" rx="54" fill="url(#coralGradient)" />
+          <!-- 頂部高光反光讓質感更Q彈 -->
+          <path d="M55 40 C85 32, 115 32, 145 40" stroke="rgba(255,255,255,0.38)" stroke-width="8" stroke-linecap="round" />
+          <!-- 左眼：垂直黑色膠囊 -->
+          <rect class="mascot-eye" x="70" y="76" width="18" height="44" rx="9" fill="#141416" />
+          <!-- 右眼：垂直黑色膠囊 -->
+          <rect class="mascot-eye" x="112" y="76" width="18" height="44" rx="9" fill="#141416" />
+          <defs>
+            <linearGradient id="coralGradient" x1="25" y1="20" x2="175" y2="180" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FF5247" />
+              <stop offset="55%" stop-color="#FF3B30" />
+              <stop offset="100%" stop-color="#E0241A" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
+      <!-- 管家即時對話氣泡（大字體、高對比） -->
+      <div class="mt-4 w-full rounded-3xl p-4 border-2 border-[#FF3B30]/50 shadow-lg relative transition-all"
+        style="background-color: var(--bg-surface);">
+        <div class="flex items-start gap-3 text-left">
+          <span class="px-2.5 py-1 rounded-xl text-xs font-black bg-[#FF3B30] text-white shrink-0 mt-0.5">
+            管家播報
+          </span>
+          <p id="mascot-speech" class="text-lg sm:text-xl font-bold leading-snug">
+            早安！今天家裡一切順利。點我說話，或在下方輸入「買牛奶 50元」、「提醒明天繳電費」交給我處理！
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 四大核心功能模組卡片（超大按鈕、單行清晰資訊、高飽和度色彩） -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xl font-black tracking-wide flex items-center gap-2">
+          <span class="text-2xl">🏠</span> 核心家庭功能
+        </h2>
+        <span class="text-sm font-bold px-3 py-1 rounded-full bg-[#10B981]/20 text-[#10B981]">
+          點擊卡片開啟管理
+        </span>
+      </div>
+
+      <!-- 模組 1：採買與庫存 (翡翠綠 Emerald) -->
+      <div onclick="openModule('shopping')"
+        class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#059669] to-[#10B981] text-white shadow-lg shadow-emerald-900/30 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
+            🛒
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-xl sm:text-2xl font-black truncate">採買與庫存</h3>
+            <p id="summary-shopping" class="text-base font-bold text-emerald-50 truncate">
+              待買 3 項：鮮奶、雞蛋、衛生紙
+            </p>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
+          ➔
+        </div>
+      </div>
+
+      <!-- 模組 2：家庭行事曆與提醒 (陽光亮橘黃 Amber/Orange) -->
+      <div onclick="openModule('schedule')"
+        class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-lg shadow-orange-900/30 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
+            📅
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-xl sm:text-2xl font-black truncate">家庭行事曆與提醒</h3>
+            <p id="summary-schedule" class="text-base font-bold text-amber-50 truncate">
+              近期 2 項：週三 16:30 接小孩放學
+            </p>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
+          ➔
+        </div>
+      </div>
+
+      <!-- 模組 3：家庭帳本與預算 (電光藍 Electric Blue) -->
+      <div onclick="openModule('expenses')"
+        class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#2563EB] to-[#06B6D4] text-white shadow-lg shadow-blue-900/30 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
+            💰
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-xl sm:text-2xl font-black truncate">家庭帳本與預算</h3>
+            <p id="summary-expenses" class="text-base font-bold text-sky-50 truncate">
+              本月累計支出：NT$ 4,850
+            </p>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
+          ➔
+        </div>
+      </div>
+
+      <!-- 模組 4：常用聯絡與緊急資訊 (皇家紫粉 Royal Purple / Rose) -->
+      <div onclick="openModule('contacts')"
+        class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white shadow-lg shadow-purple-900/30 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
+            📞
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-xl sm:text-2xl font-black truncate">常用聯絡與緊急撥號</h3>
+            <p id="summary-contacts" class="text-base font-bold text-pink-50 truncate">
+              一鍵撥號：爸爸、媽媽、家庭醫師、119
+            </p>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
+          ➔
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 已啟用的擴充模組動態插槽區（由「擴充中心」一鍵開關） -->
+    <section id="active-plugins-section" class="space-y-4 hidden">
+      <div class="flex items-center justify-between px-1 pt-2">
+        <h2 class="text-xl font-black tracking-wide flex items-center gap-2">
+          <span class="text-2xl">✨</span> 已啟用擴充模組
+        </h2>
+        <button onclick="openModal('extensions-modal')" class="text-sm font-bold text-[#F472B6] underline">
+          管理模組
+        </button>
+      </div>
+      <div id="active-plugins-container" class="space-y-3">
+        <!-- 動態插入已啟用的未來擴充功能卡片 -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 底部專屬互動列（還原圖片底部設計：+ 按鈕、文字輸入框、麥克風語音、白色聲波圓鈕） -->
+  <footer class="fixed bottom-0 left-0 right-0 z-40 px-3 pt-2 pb-3 backdrop-blur-xl border-t border-white/10"
+    style="background-color: var(--bottom-bar-bg); padding-bottom: calc(12px + env(safe-area-inset-bottom));">
+    <div class="max-w-xl mx-auto flex items-center gap-2 bg-[#262833] border-2 border-[#4B4E5E] rounded-full p-1.5 shadow-2xl">
+      
+      <!-- 左側「+」快速新增選單鈕 -->
+      <button onclick="openModal('quick-add-modal')" aria-label="快速新增項目"
+        class="w-11 h-11 rounded-full bg-[#383B4A] hover:bg-[#4A4E61] text-white text-2xl font-bold flex items-center justify-center shrink-0 active:scale-90 transition">
+        +
+      </button>
+
+      <!-- 中間指令輸入框 -->
+      <input id="butler-input" type="text" placeholder="告訴家庭管家（如：買蘋果、記帳午餐150）"
+        onkeydown="if(event.key === 'Enter') handleCommandSubmit()"
+        class="w-full bg-transparent text-white placeholder-gray-400 text-base sm:text-lg font-medium px-2 focus:outline-none" />
+
+      <!-- 麥克風語音辨識鈕 -->
+      <button id="mic-btn" onclick="toggleVoiceInput()" aria-label="語音輸入"
+        class="w-10 h-10 rounded-full text-gray-300 hover:text-white flex items-center justify-center shrink-0 active:scale-90 transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+        </svg>
+      </button>
+
+      <!-- 右側白色聲波觸發圓鈕（還原圖片右下角白色聲波按鈕） -->
+      <button id="wave-btn" onclick="handleCommandSubmit()" aria-label="送出或啟動管家對話"
+        class="w-11 h-11 rounded-full bg-white text-[#14151C] flex items-center justify-center gap-[2.5px] shrink-0 shadow-md active:scale-90 transition">
+        <span class="w-[3px] h-2.5 bg-[#14151C] rounded-full"></span>
+        <span class="w-[3px] h-4 bg-[#14151C] rounded-full"></span>
+        <span class="w-[3px] h-5 bg-[#FF3B30] rounded-full"></span>
+        <span class="w-[3px] h-4 bg-[#14151C] rounded-full"></span>
+        <span class="w-[3px] h-2.5 bg-[#14151C] rounded-full"></span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ==================== 互動抽屜與彈窗區塊 ==================== -->
+
+  <!-- A. 四大模組詳細操作彈窗 -->
+  <div id="module-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[88vh] flex flex-col shadow-2xl border border-white/15"
+      style="background-color: var(--bg-surface);">
+      <!-- 彈窗標題列 -->
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <span id="modal-module-icon" class="text-3xl">🛒</span>
+          <h3 id="modal-module-title" class="text-2xl font-black">模組名稱</h3>
+        </div>
+        <button onclick="closeModal('module-modal')"
+          class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-xl font-black flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <!-- 動態模組內容區 -->
+      <div id="modal-module-body" class="py-4 overflow-y-auto space-y-4 flex-1 no-scrollbar">
+        <!-- 由 JS 根據點選模組渲染 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- B. 未來擴充模組中心 & 資料備份中心 -->
+  <div id="extensions-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] flex flex-col shadow-2xl border border-white/15"
+      style="background-color: var(--bg-surface);">
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <div>
+          <h3 class="text-2xl font-black flex items-center gap-2">
+            <span>🧩</span> 未來擴充中心 & 架構管理
+          </h3>
+          <p class="text-sm mt-1" style="color: var(--text-muted);">隨時開啟新家庭功能，或備份您的本機資料</p>
+        </div>
+        <button onclick="closeModal('extensions-modal')"
+          class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <div class="py-4 overflow-y-auto space-y-4 flex-1 no-scrollbar">
+        <!-- 擴充模組開關列表 -->
+        <div id="plugin-toggles-list" class="space-y-3">
+          <!-- JS 動態生成 -->
+        </div>
+
+        <!-- 資料持久化與備份區（防止 iPhone 清除瀏覽器快取遺失資料） -->
+        <div class="mt-6 p-4 rounded-2xl border border-white/15 bg-white/5 space-y-3">
+          <h4 class="text-lg font-black flex items-center gap-2">
+            <span>💾</span> 家庭資料備份與還原
+          </h4>
+          <p class="text-sm leading-relaxed" style="color: var(--text-muted);">
+            所有紀錄均安全儲存在您的手機本地端。您可隨時匯出備份碼保存到「iPhone 備忘錄」或 LINE 群組中。
+          </p>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button onclick="exportBackupData()"
+              class="py-3 px-4 rounded-2xl font-bold text-base bg-[#10B981] text-white shadow active:scale-95 transition">
+              📋 複製備份碼
+            </button>
+            <button onclick="promptImportBackup()"
+              class="py-3 px-4 rounded-2xl font-bold text-base bg-[#3B82F6] text-white shadow active:scale-95 transition">
+              📥 貼上還原碼
+            </button>
+          </div>
+          <!-- 匯入貼上區塊（預設隱藏） -->
+          <div id="import-box" class="hidden space-y-2 pt-2">
+            <textarea id="import-textarea" rows="3" placeholder="請在此貼上先前複製的 JSON 備份碼..."
+              class="w-full p-3 rounded-xl bg-black/40 border border-white/20 text-sm text-white focus:outline-none"></textarea>
+            <button onclick="executeImportBackup()"
+              class="w-full py-2.5 rounded-xl font-bold bg-[#F59E0B] text-white">
+              確認還原資料
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C. 快速新增選單彈窗（點擊底部 + 號開啟） -->
+  <div id="quick-add-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/15"
+      style="background-color: var(--bg-surface);">
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <h3 class="text-2xl font-black">➕ 快速新增家庭事項</h3>
+        <button onclick="closeModal('quick-add-modal')"
+          class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-3.5 py-5">
+        <button onclick="closeModal('quick-add-modal'); openModule('shopping');"
+          class="p-4 rounded-2xl bg-[#10B981] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
+          <span class="text-3xl">🛒</span>
+          <span>新增採買清單</span>
+        </button>
+        <button onclick="closeModal('quick-add-modal'); openModule('schedule');"
+          class="p-4 rounded-2xl bg-[#F59E0B] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
+          <span class="text-3xl">📅</span>
+          <span>新增家庭提醒</span>
+        </button>
+        <button onclick="closeModal('quick-add-modal'); openModule('expenses');"
+          class="p-4 rounded-2xl bg-[#2563EB] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
+          <span class="text-3xl">💰</span>
+          <span>記一筆花費</span>
+        </button>
+        <button onclick="closeModal('quick-add-modal'); openModule('contacts');"
+          class="p-4 rounded-2xl bg-[#EC4899] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
+          <span class="text-3xl">📞</span>
+          <span>新增家人聯絡</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- D. iPhone 加入主畫面安裝教學彈窗 -->
+  <div id="ios-guide-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/15"
+      style="background-color: var(--bg-surface);">
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <h3 class="text-2xl font-black flex items-center gap-2">
+          <span>📱</span> 把「家庭管家」裝進 iPhone 桌面
+        </h3>
+        <button onclick="closeModal('ios-guide-modal')"
+          class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+      <div class="py-5 space-y-4 text-base sm:text-lg leading-relaxed">
+        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/10">
+          <span class="w-10 h-10 rounded-full bg-[#FF3B30] text-white font-black flex items-center justify-center shrink-0">1</span>
+          <p class="font-bold">使用 iPhone 的 <strong>Safari 瀏覽器</strong>開啟此網頁。</p>
+        </div>
+        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/10">
+          <span class="w-10 h-10 rounded-full bg-[#F59E0B] text-white font-black flex items-center justify-center shrink-0">2</span>
+          <p class="font-bold">點擊螢幕最下方正中央的 <strong>「分享按鈕」</strong>（方框向上箭頭圖示 ⬆️）。</p>
+        </div>
+        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/10">
+          <span class="w-10 h-10 rounded-full bg-[#10B981] text-white font-black flex items-center justify-center shrink-0">3</span>
+          <p class="font-bold">往下滑動選單，點擊 <strong>「加入主畫面」</strong>，可愛的珊瑚紅家庭管家 App 圖示就會出現在您的手機桌面囉！</p>
+        </div>
+      </div>
+      <button onclick="closeModal('ios-guide-modal')"
+        class="w-full py-3.5 rounded-2xl font-black text-lg bg-gradient-to-r from-[#FF3B30] to-[#FF9500] text-white shadow-lg">
+        我知道了！
+      </button>
+    </div>
+  </div>
+
+  <!-- E. 全域無干擾通知吐司 (Toast Message Box，取代 alert) -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-text" class="px-5 py-3 rounded-full bg-[#10B981] text-white font-black text-base shadow-2xl border border-white/25 whitespace-nowrap">
+      操作成功！
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 家庭管家 (Family Butler) 模組化狀態與核心架構
+     * 採用單一狀態樹 (AppState) + LocalStorage 自動持久化 + 可擴充外掛插槽設計
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'family_butler_v1_state';
+
+    // 預設初始資料（讓初次開啟就有豐富實用的家庭範例）
+    const DEFAULT_STATE = {
+      theme: 'dark', // 'dark' 或 'light'
+      shopping: [
+        { id: 1, text: '全脂鮮奶 2 瓶', category: '生鮮', done: false },
+        { id: 2, text: '有機洗選雞蛋', category: '生鮮', done: false },
+        { id: 3, text: '抽取式衛生紙一串', category: '日用', done: false },
+        { id: 4, text: '特級橄欖油', category: '調味', done: true }
+      ],
+      schedule: [
+        { id: 1, title: '接小寶安親班放學', time: '週三 16:30', tag: '接送' },
+        { id: 2, title: '繳交本月水電瓦斯費', time: '週五 12:00', tag: '帳單' },
+        { id: 3, title: '全家周末聚餐訂位', time: '週六 18:00', tag: '家庭' }
+      ],
+      expenses: [
+        { id: 1, item: '全聯生鮮採買', amount: 1250, category: '餐飲日用', date: '今天' },
+        { id: 2, item: '中華電信網路費', amount: 999, category: '家庭帳單', date: '昨天' },
+        { id: 3, item: '小朋友文具與繪本', amount: 680, category: '教育育樂', date: '3天前' },
+        { id: 4, item: '週末加油費用', amount: 1921, category: '交通出行', date: '4天前' }
+      ],
+      contacts: [
+        { id: 1, name: '爸爸手機', role: '緊急聯絡人', phone: '0912345678', color: 'from-[#2563EB] to-[#3B82F6]' },
+        { id: 2, name: '媽媽手機', role: '緊急聯絡人', phone: '0923456789', color: 'from-[#EC4899] to-[#F43F5E]' },
+        { id: 3, name: '慈濟家庭醫師診所', role: '常去診所', phone: '0223456789', color: 'from-[#10B981] to-[#059669]' },
+        { id: 4, name: '119 緊急救護', role: '緊急救援', phone: '119', color: 'from-[#FF3B30] to-[#DC2626]' }
+      ],
+      // 未來可擴充模組定義與開關狀態
+      plugins: {
+        medication: {
+          enabled: false,
+          title: '長輩與孩童用藥提醒',
+          icon: '💊',
+          color: 'from-[#06B6D4] to-[#0284C7]',
+          desc: '記錄每日早晚保健品、血壓量測與處方藥時間',
+          items: ['早餐後：綜合維他命 + 魚油', '睡前：降血壓藥 1 顆']
+        },
+        utilities: {
+          enabled: false,
+          title: '水電瓦斯與社區管理費',
+          icon: '⚡',
+          color: 'from-[#EAB308] to-[#D97706]',
+          desc: '追蹤每月電費度數、瓦斯費與大樓管理費繳納狀態',
+          items: ['11月電費：NT$ 1,420（已自動扣繳）', '大樓管理費：NT$ 2,500（待繳）']
+        },
+        travel: {
+          enabled: false,
+          title: '家族旅遊與行李打包清單',
+          icon: '🧳',
+          color: 'from-[#8B5CF6] to-[#6D28D9]',
+          desc: '出遊必帶證件、充電器、常備藥品分工檢查表',
+          items: ['健保卡與身分證', '行動電源與 Type-C 充電線', '兒童防蚊液與退燒藥']
+        },
+        mealplan: {
+          enabled: false,
+          title: '今日晚餐菜單與食譜靈感',
+          icon: '🍲',
+          color: 'from-[#F43F5E] to-[#E11D48]',
+          desc: '解決「今晚吃什麼」的煩惱，自動連動採買清單',
+          items: ['主菜：馬鈴薯燉肉', '配菜：蒜炒高麗菜', '湯品：玉米排骨湯']
+        }
+      }
+    };
+
+    let appState = loadState();
+
+    // 從 localStorage 讀取資料，並與預設結構安全合併
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          plugins: {
+            ...DEFAULT_STATE.plugins,
+            ...(parsed.plugins || {})
+          }
+        };
+      } catch (e) {
+        console.error('讀取狀態失敗，使用預設值:', e);
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    // 儲存狀態並更新首頁摘要
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('儲存狀態失敗:', e);
+      }
+      renderHomeSummaries();
+      renderActivePlugins();
+    }
+
+    /**
+     * ============================================================================
+     * 動態生成 iPhone 桌面圖示 (Apple Touch Icon)
+     * 讓使用者「加入主畫面」時，iPhone 桌面直接出現您的珊瑚紅吉祥物！
+     * ============================================================================
+     */
+    function generateAppleTouchIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // 1. 深邃夜空背景（還原原圖質感）
+        ctx.fillStyle = '#12131A';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // 2. 旋轉繪製珊瑚紅圓角方塊
+        ctx.save();
+        ctx.translate(256, 256);
+        ctx.rotate((-11 * Math.PI) / 180);
+
+        const size = 330;
+        const half = size / 2;
+        const radius = 105;
+
+        const grad = ctx.createLinearGradient(-half, -half, half, half);
+        grad.addColorStop(0, '#FF5247');
+        grad.addColorStop(1, '#E0241A');
+        ctx.fillStyle = grad;
+
+        ctx.beginPath();
+        ctx.roundRect(-half, -half, size, size, radius);
+        ctx.fill();
+
+        // 3. 繪製兩隻黑色膠囊眼睛
+        ctx.fillStyle = '#141416';
+        ctx.beginPath();
+        ctx.roundRect(-62, -48, 38, 96, 19);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.roundRect(24, -48, 38, 96, 19);
+        ctx.fill();
+
+        ctx.restore();
+
+        const dataUrl = canvas.toDataURL('image/png');
+        document.getElementById('apple-touch-icon').href = dataUrl;
+        document.getElementById('favicon-icon').href = dataUrl;
+      } catch (err) {
+        console.warn('無法生成桌面圖示:', err);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 首頁摘要渲染與主題控制
+     * ============================================================================
+     */
+    function initDateDisplay() {
+      const now = new Date();
+      const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      const formatted = `${now.getMonth() + 1}月${now.getDate()}日 ${weekDays[now.getDay()]}`;
+      document.getElementById('today-date').textContent = formatted;
+    }
+
+    function applyTheme(theme) {
+      document.body.className = `theme-${theme} select-none`;
+      const iconEl = document.getElementById('theme-icon');
+      const labelEl = document.getElementById('theme-label');
+      if (theme === 'dark') {
+        iconEl.textContent = '☀️';
+        labelEl.textContent = '亮彩';
+      } else {
+        iconEl.textContent = '🌙';
+        labelEl.textContent = '深邃';
+      }
+    }
+
+    function toggleTheme() {
+      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(appState.theme);
+      saveState();
+      showToast(appState.theme === 'light' ? '已切換為陽光亮彩模式' : '已切換為炫彩深邃模式');
+    }
+
+    function renderHomeSummaries() {
+      // 1. 採買摘要
+      const pendingItems = appState.shopping.filter(i => !i.done);
+      const shopEl = document.getElementById('summary-shopping');
+      if (pendingItems.length === 0) {
+        shopEl.textContent = '太棒了！所有採買項目都已買齊 🎉';
+      } else {
+        const names = pendingItems.slice(0, 3).map(i => i.text).join('、');
+        shopEl.textContent = `待買 ${pendingItems.length} 項：${names}`;
+      }
+
+      // 2. 行事曆摘要
+      const schEl = document.getElementById('summary-schedule');
+      if (appState.schedule.length === 0) {
+        schEl.textContent = '目前沒有待辦提醒，享受悠閒時光！';
+      } else {
+        const first = appState.schedule[0];
+        schEl.textContent = `近期 ${appState.schedule.length} 項：${first.time} ${first.title}`;
+      }
+
+      // 3. 帳本摘要
+      const totalExp = appState.expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      document.getElementById('summary-expenses').textContent = `本月累計支出：NT$ ${totalExp.toLocaleString()}`;
+
+      // 4. 聯絡人摘要
+      const contactNames = appState.contacts.slice(0, 3).map(c => c.name).join('、');
+      document.getElementById('summary-contacts').textContent = `一鍵撥號：${contactNames}`;
+    }
+
+    /**
+     * ============================================================================
+     * 吉祥物互動與智慧自然語言指令解析（支援文字與語音）
+     * ============================================================================
+     */
+    function mascotSpeak(message) {
+      const speechEl = document.getElementById('mascot-speech');
+      const mascotEl = document.getElementById('mascot-svg');
+      const waveBtn = document.getElementById('wave-btn');
+
+      speechEl.textContent = message;
+      mascotEl.classList.add('talking');
+      waveBtn.classList.add('wave-active');
+
+      setTimeout(() => {
+        mascotEl.classList.remove('talking');
+        waveBtn.classList.remove('wave-active');
+      }, 2400);
+    }
+
+    function pokeMascot() {
+      const pendingCount = appState.shopping.filter(i => !i.done).length;
+      const totalExp = appState.expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const greetings = [
+        `報告主人！目前還有 ${pendingCount} 項東西要採買，本月花費是 NT$ ${totalExp.toLocaleString()}。`,
+        `我在這裡！您可以直接說「買西瓜」或「午餐 180元」，我會立刻幫您記下來！`,
+        `記得多喝水休息喔！需要新增家庭提醒，點右下角的麥克風或輸入文字就可以囉！`
+      ];
+      const randomMsg = greetings[Math.floor(Math.random() * greetings.length)];
+      mascotSpeak(randomMsg);
+    }
+
+    // 智慧指令解析器：讓使用者直接用自然口語操作 家庭管家
+    function handleCommandSubmit() {
+      const inputEl = document.getElementById('butler-input');
+      const text = inputEl.value.trim();
+
+      if (!text) {
+        pokeMascot();
+        return;
+      }
+
+      inputEl.value = '';
+
+      // 規則 1：偵測金額記帳（例如：「午餐 150元」、「買咖啡 85」）
+      const moneyMatch = text.match(/(.+?)\s*(\d+)\s*(元|塊)?$/);
+      if (moneyMatch && !text.startsWith('提醒')) {
+        const itemName = moneyMatch[1].replace(/^(記帳|花了|買了)/, '').trim() || '日常支出';
+        const amount = parseInt(moneyMatch[2], 10);
+        appState.expenses.unshift({
+          id: Date.now(),
+          item: itemName,
+          amount: amount,
+          category: '語音快記',
+          date: '剛剛'
+        });
+        saveState();
+        mascotSpeak(`已幫您記帳：「${itemName}」NT$ ${amount} 元！`);
+        showToast(`💰 已記帳 ${itemName} $${amount}`);
+        return;
+      }
+
+      // 規則 2：偵測採買指令（例如：「買牛奶」、「要買洗碗精」）
+      if (text.startsWith('買') || text.startsWith('採買') || text.startsWith('要買')) {
+        const item = text.replace(/^(要買|採買|買)/, '').trim();
+        if (item) {
+          appState.shopping.unshift({
+            id: Date.now(),
+            text: item,
+            category: '快記',
+            done: false
+          });
+          saveState();
+          mascotSpeak(`沒問題！已將「${item}」加入採買清單了。`);
+          showToast(`🛒 已加入採買：${item}`);
+          return;
+        }
+      }
+
+      // 規則 3：預設加入家庭行事曆提醒（例如：「明天下午三點看牙醫」）
+      appState.schedule.unshift({
+        id: Date.now(),
+        title: text.replace(/^提醒(我)?/, '').trim(),
+        time: '待辦提醒',
+        tag: '語音'
+      });
+      saveState();
+      mascotSpeak(`收到！已為您建立家庭提醒：「${text}」。`);
+      showToast(`📅 已新增家庭提醒`);
+    }
+
+    // 語音辨識功能 (支援 Safari / Chrome Web Speech API)
+    let recognition = null;
+    let isListening = false;
+
+    function toggleVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const micBtn = document.getElementById('mic-btn');
+
+      if (!SpeechRecognition) {
+        // 若環境不支援原生語音，填入貼心示範指令並提示
+        const demoCommands = ['買鮮奶和吐司', '晚餐吃牛肉麵 220元', '明天晚上八點倒垃圾'];
+        const sample = demoCommands[Math.floor(Math.random() * demoCommands.length)];
+        document.getElementById('butler-input').value = sample;
+        mascotSpeak(`已為您填入示範指令「${sample}」，點擊右側白色聲波鈕即可送出！`);
+        return;
+      }
+
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-TW';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add('bg-[#FF3B30]', 'text-white', 'animate-pulse');
+        mascotSpeak('我正在聽您說話，請講出要採買、記帳或提醒的事項...');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('butler-input').value = transcript;
+        handleCommandSubmit();
+      };
+
+      recognition.onerror = () => {
+        mascotSpeak('剛剛沒有聽清楚，請再按一次麥克風或直接打字告訴我喔！');
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
+      };
+
+      recognition.start();
+    }
+
+    /**
+     * ============================================================================
+     * 四大核心模組互動介面 (採買、行事曆、帳本、聯絡人)
+     * ============================================================================
+     */
+    let currentOpenModule = null;
+
+    function openModule(moduleKey) {
+      currentOpenModule = moduleKey;
+      const iconEl = document.getElementById('modal-module-icon');
+      const titleEl = document.getElementById('modal-module-title');
+      const bodyEl = document.getElementById('modal-module-body');
+
+      if (moduleKey === 'shopping') {
+        iconEl.textContent = '🛒';
+        titleEl.textContent = '採買與庫存清單';
+        bodyEl.innerHTML = renderShoppingModuleHTML();
+      } else if (moduleKey === 'schedule') {
+        iconEl.textContent = '📅';
+        titleEl.textContent = '家庭行事曆與提醒';
+        bodyEl.innerHTML = renderScheduleModuleHTML();
+      } else if (moduleKey === 'expenses') {
+        iconEl.textContent = '💰';
+        titleEl.textContent = '家庭帳本與支出';
+        bodyEl.innerHTML = renderExpensesModuleHTML();
+      } else if (moduleKey === 'contacts') {
+        iconEl.textContent = '📞';
+        titleEl.textContent = '常用聯絡與一鍵撥號';
+        bodyEl.innerHTML = renderContactsModuleHTML();
+      }
+
+      openModal('module-modal');
+    }
+
+    // 1. 採買模組 HTML
+    function renderShoppingModuleHTML() {
+      const listHTML = appState.shopping.map(item => `
+        <div class="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 ${item.done ? 'bg-white/5 opacity-60' : 'bg-[#10B981]/15 border-[#10B981]/40'}">
+          <button onclick="toggleShoppingItem(${item.id})" class="flex items-center gap-3 text-left flex-1 min-w-0">
+            <span class="w-8 h-8 rounded-xl flex items-center justify-center text-lg font-black shrink-0 ${item.done ? 'bg-[#10B981] text-white' : 'border-2 border-[#10B981]'}">
+              ${item.done ? '✓' : ''}
+            </span>
+            <span class="text-lg font-bold truncate ${item.done ? 'line-through' : ''}">${escapeHTML(item.text)}</span>
+          </button>
+          <button onclick="deleteShoppingItem(${item.id})" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-bold text-sm ml-2 shrink-0">
+            刪除
+          </button>
+        </div>
+      `).join('');
+
+      return `
+        <div class="flex gap-2">
+          <input id="new-shop-input" type="text" placeholder="輸入要買的物品（如：香蕉）"
+            onkeydown="if(event.key==='Enter') addShoppingItem()"
+            class="flex-1 px-4 py-3 rounded-2xl bg-black/25 border border-white/20 text-lg font-bold focus:outline-none focus:border-[#10B981]" />
+          <button onclick="addShoppingItem()" class="px-5 py-3 rounded-2xl bg-[#10B981] text-white font-black text-lg shrink-0 active:scale-95">
+            新增
+          </button>
+        </div>
+        <div class="space-y-2.5 pt-2">
+          ${listHTML || '<p class="text-center py-6 opacity-70 font-bold">目前清單是空的，新增第一項吧！</p>'}
+        </div>
+      `;
+    }
+
+    function addShoppingItem() {
+      const input = document.getElementById('new-shop-input');
+      const val = input.value.trim();
+      if (!val) return;
+      appState.shopping.unshift({ id: Date.now(), text: val, category: '自訂', done: false });
+      saveState();
+      openModule('shopping');
+      showToast(`已加入「${val}」`);
+    }
+
+    function toggleShoppingItem(id) {
+      const item = appState.shopping.find(i => i.id === id);
+      if (item) {
+        item.done = !item.done;
+        saveState();
+        openModule('shopping');
+      }
+    }
+
+    function deleteShoppingItem(id) {
+      appState.shopping = appState.shopping.filter(i => i.id !== id);
+      saveState();
+      openModule('shopping');
+    }
+
+    // 2. 行事曆模組 HTML
+    function renderScheduleModuleHTML() {
+      const listHTML = appState.schedule.map(ev => `
+        <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/40">
+          <div class="min-w-0 pr-2">
+            <span class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-black bg-[#F59E0B] text-white mb-1">
+              ${escapeHTML(ev.time)}
+            </span>
+            <p class="text-lg font-bold truncate">${escapeHTML(ev.title)}</p>
+          </div>
+          <button onclick="deleteScheduleItem(${ev.id})" class="px-3.5 py-2 rounded-xl bg-[#10B981] text-white font-bold text-sm shrink-0">
+            完成 ✓
+          </button>
+        </div>
+      `).join('');
+
+      return `
+        <div class="space-y-2.5">
+          <input id="new-sch-title" type="text" placeholder="提醒事項（如：帶媽媽回診）"
+            class="w-full px-4 py-3 rounded-2xl bg-black/25 border border-white/20 text-lg font-bold focus:outline-none focus:border-[#F59E0B]" />
+          <div class="flex gap-2">
+            <input id="new-sch-time" type="text" placeholder="時間（如：週四 09:30）"
+              class="flex-1 px-4 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold focus:outline-none focus:border-[#F59E0B]" />
+            <button onclick="addScheduleItem()" class="px-6 py-3 rounded-2xl bg-[#F59E0B] text-white font-black text-lg shrink-0">
+              新增提醒
+            </button>
+          </div>
+        </div>
+        <div class="space-y-2.5 pt-2">
+          ${listHTML || '<p class="text-center py-6 opacity-70 font-bold">目前沒有排程提醒</p>'}
+        </div>
+      `;
+    }
+
+    function addScheduleItem() {
+      const title = document.getElementById('new-sch-title').value.trim();
+      const time = document.getElementById('new-sch-time').value.trim() || '近期提醒';
+      if (!title) return;
+      appState.schedule.unshift({ id: Date.now(), title, time, tag: '家庭' });
+      saveState();
+      openModule('schedule');
+      showToast('已新增家庭提醒');
+    }
+
+    function deleteScheduleItem(id) {
+      appState.schedule = appState.schedule.filter(i => i.id !== id);
+      saveState();
+      openModule('schedule');
+      showToast('已完成此項提醒！');
+    }
+
+    // 3. 家庭帳本模組 HTML
+    function renderExpensesModuleHTML() {
+      const total = appState.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const listHTML = appState.expenses.map(ex => `
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#2563EB]/15 border border-[#3B82F6]/35">
+          <div class="min-w-0">
+            <p class="text-lg font-bold truncate">${escapeHTML(ex.item)}</p>
+            <span class="text-xs font-bold opacity-75">${escapeHTML(ex.date)} · ${escapeHTML(ex.category)}</span>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="text-xl font-black text-[#38BDF8]">$${Number(ex.amount).toLocaleString()}</span>
+            <button onclick="deleteExpenseItem(${ex.id})" class="text-red-400 font-bold text-sm px-2 py-1">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#06B6D4] text-white flex items-center justify-between">
+          <span class="text-lg font-bold">本月家庭總支出</span>
+          <span class="text-2xl sm:text-3xl font-black">NT$ ${total.toLocaleString()}</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="new-exp-item" type="text" placeholder="項目（如：晚餐）"
+            class="flex-1 min-w-0 px-3.5 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold focus:outline-none" />
+          <input id="new-exp-amount" type="number" inputmode="numeric" placeholder="金額"
+            class="w-28 px-3.5 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold focus:outline-none" />
+          <button onclick="addExpenseItem()" class="px-4 py-3 rounded-2xl bg-[#2563EB] text-white font-black text-base shrink-0">
+            記帳
+          </button>
+        </div>
+        <div class="space-y-2.5 pt-1">
+          ${listHTML}
+        </div>
+      `;
+    }
+
+    function addExpenseItem() {
+      const item = document.getElementById('new-exp-item').value.trim();
+      const amount = parseInt(document.getElementById('new-exp-amount').value, 10);
+      if (!item || isNaN(amount) || amount <= 0) {
+        showToast('請輸入項目與正確金額');
+        return;
+      }
+      appState.expenses.unshift({ id: Date.now(), item, amount, category: '家庭支出', date: '今天' });
+      saveState();
+      openModule('expenses');
+      showToast(`已記錄支出 $${amount}`);
+    }
+
+    function deleteExpenseItem(id) {
+      appState.expenses = appState.expenses.filter(i => i.id !== id);
+      saveState();
+      openModule('expenses');
+    }
+
+    // 4. 常用聯絡人模組 HTML（支援真實 tel: 一鍵撥號）
+    function renderContactsModuleHTML() {
+      const listHTML = appState.contacts.map(c => `
+        <div class="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r ${c.color} text-white shadow-md">
+          <div class="min-w-0 pr-2">
+            <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full">${escapeHTML(c.role)}</span>
+            <h4 class="text-xl font-black mt-1 truncate">${escapeHTML(c.name)}</h4>
+            <p class="text-base font-bold opacity-90">${escapeHTML(c.phone)}</p>
+          </div>
+          <a href="tel:${escapeHTML(c.phone)}"
+            class="px-5 py-3 rounded-2xl bg-white text-gray-900 font-black text-lg shadow-lg active:scale-95 transition shrink-0 flex items-center gap-1.5">
+            <span>📞</span> 撥打
+          </a>
+        </div>
+      `).join('');
+
+      return `
+        <div class="space-y-3">
+          ${listHTML}
+        </div>
+        <div class="pt-3 border-t border-white/10 space-y-2">
+          <p class="text-sm font-bold opacity-80">➕ 新增常用聯絡電話</p>
+          <div class="flex gap-2">
+            <input id="new-contact-name" type="text" placeholder="稱謂（如：大伯）"
+              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
+            <input id="new-contact-phone" type="tel" placeholder="電話號碼"
+              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold" />
+            <button onclick="addContactItem()" class="px-4 py-2.5 rounded-xl bg-[#EC4899] text-white font-black shrink-0">
+              加入
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function addContactItem() {
+      const name = document.getElementById('new-contact-name').value.trim();
+      const phone = document.getElementById('new-contact-phone').value.trim();
+      if (!name || !phone) return;
+      appState.contacts.push({
+        id: Date.now(),
+        name,
+        role: '親友聯絡',
+        phone,
+        color: 'from-[#8B5CF6] to-[#6366F1]'
+      });
+      saveState();
+      openModule('contacts');
+      showToast(`已新增聯絡人：${name}`);
+    }
+
+    /**
+     * ============================================================================
+     * 未來擴充模組中心 (Plugin Architecture)
+     * ============================================================================
+     */
+    function renderPluginToggles() {
+      const container = document.getElementById('plugin-toggles-list');
+      const keys = Object.keys(appState.plugins);
+
+      container.innerHTML = keys.map(key => {
+        const p = appState.plugins[key];
+        return `
+          <div class="p-4 rounded-2xl border border-white/15 bg-white/5 flex items-center justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="text-3xl shrink-0">${p.icon}</span>
+              <div class="min-w-0">
+                <h4 class="text-lg font-black truncate">${p.title}</h4>
+                <p class="text-sm leading-snug mt-0.5" style="color: var(--text-muted);">${p.desc}</p>
+              </div>
+            </div>
+            <button onclick="togglePlugin('${key}')"
+              class="px-4 py-2.5 rounded-2xl font-black text-sm shrink-0 transition active:scale-95 ${p.enabled ? 'bg-[#10B981] text-white shadow-md' : 'bg-white/15 text-gray-300'}">
+              ${p.enabled ? '已啟用 ✓' : '開啟'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function togglePlugin(key) {
+      if (!appState.plugins[key]) return;
+      appState.plugins[key].enabled = !appState.plugins[key].enabled;
+      saveState();
+      renderPluginToggles();
+      const p = appState.plugins[key];
+      showToast(p.enabled ? `✨ 已啟用「${p.title}」` : `已停用「${p.title}」`);
+    }
+
+    function renderActivePlugins() {
+      const section = document.getElementById('active-plugins-section');
+      const container = document.getElementById('active-plugins-container');
+      const activeKeys = Object.keys(appState.plugins).filter(k => appState.plugins[k].enabled);
+
+      if (activeKeys.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      container.innerHTML = activeKeys.map(key => {
+        const p = appState.plugins[key];
+        const itemsList = p.items.map(it => `<li class="text-base font-bold text-white/95">• ${escapeHTML(it)}</li>`).join('');
+        return `
+          <div class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r ${p.color} text-white shadow-lg space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xl font-black flex items-center gap-2">
+                <span>${p.icon}</span> ${p.title}
+              </h3>
+              <button onclick="addPluginItemPrompt('${key}')" class="px-3 py-1 rounded-xl bg-white/25 text-sm font-black">
+                + 新增
+              </button>
+            </div>
+            <ul class="space-y-1 pt-1">
+              ${itemsList}
+            </ul>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addPluginItemPrompt(key) {
+      const p = appState.plugins[key];
+      const inputEl = document.getElementById('butler-input');
+      inputEl.focus();
+      mascotSpeak(`請在下方輸入要新增到「${p.title}」的內容，或直接用說的！`);
+      // 暫時將下一筆輸入導向該外掛模組
+      const originalHandler = window.handleCommandSubmit;
+      window.handleCommandSubmit = function() {
+        const val = inputEl.value.trim();
+        if (val) {
+          p.items.unshift(val);
+          inputEl.value = '';
+          saveState();
+          mascotSpeak(`已幫您新增到「${p.title}」：${val}`);
+          showToast(`已新增至 ${p.title}`);
+        }
+        window.handleCommandSubmit = originalHandler;
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 資料備份匯出與還原 (使用 document.execCommand('copy') 確保相容性)
+     * ============================================================================
+     */
+    function exportBackupData() {
+      const jsonStr = JSON.stringify(appState);
+      const tempInput = document.createElement('textarea');
+      tempInput.value = jsonStr;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 備份碼已複製！請貼到備忘錄保存');
+      } catch (e) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function promptImportBackup() {
+      const box = document.getElementById('import-box');
+      box.classList.toggle('hidden');
+    }
+
+    function executeImportBackup() {
+      const raw = document.getElementById('import-textarea').value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.shopping && parsed.expenses) {
+          appState = { ...DEFAULT_STATE, ...parsed };
+          saveState();
+          applyTheme(appState.theme);
+          renderPluginToggles();
+          closeModal('extensions-modal');
+          showToast('🎉 家庭資料已成功還原！');
+        } else {
+          showToast('備份碼格式不正確');
+        }
+      } catch (e) {
+        showToast('無法解析備份碼，請確認複製完整');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 通用 UI 輔助函式 (彈窗、吐司通知、XSS防護)
+     * ============================================================================
+     */
+    function openModal(modalId) {
+      if (modalId === 'extensions-modal') {
+        renderPluginToggles();
+      }
+      document.getElementById(modalId).classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      box.classList.remove('opacity-0', '-translate-y-2');
+      box.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100', 'translate-y-0');
+        box.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 視窗載入初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      initDateDisplay();
+      applyTheme(appState.theme);
+      renderHomeSummaries();
+      renderActivePlugins();
+      generateAppleTouchIcon();
+    });
+  </script>
+</body>
+</html>
