@@ -657,6 +657,19 @@
           color: 'from-[#F43F5E] to-[#E11D48]',
           desc: '安排每日菜單，食材可直接加入採買清單',
           meals: []
+        },
+        karaoke: {
+          enabled: true,
+          title: '我的卡拉OK歌本',
+          icon: '🎤',
+          color: 'from-[#EC4899] to-[#8B5CF6]',
+          desc: '記錄拿手歌單、副歌提示、歌名字數與升降 Key，包廂秒點歌',
+          songs: [
+            { id: 101, title: '小酒窩', artist: '林俊傑 / 蔡卓妍', lang: '男女對唱', keyShift: '原調', mood: '男女對唱', lyricHint: '小酒窩長睫毛，是你最美的記號' },
+            { id: 102, title: '家後', artist: '江蕙', lang: '台語', keyShift: '原調', mood: '深情慢歌', lyricHint: '有一日咱若老，找無人甲咱友孝' },
+            { id: 103, title: '追追追', artist: '黃妃', lang: '台語', keyShift: '降 1 Key', mood: '炒熱氣氛', lyricHint: '千江水千江月，千里帆千重山' },
+            { id: 104, title: '掌聲響起', artist: '鳳飛飛', lang: '懷舊老歌', keyShift: '原調', mood: '拿手招牌', lyricHint: '孤獨站在這舞台，聽到掌聲響起來' }
+          ]
         }
       }
     };
@@ -684,6 +697,7 @@
         if (key === 'utilities' && !Array.isArray(plugins[key].bills)) plugins[key].bills = [];
         if (key === 'travel' && !Array.isArray(plugins[key].trips)) plugins[key].trips = [];
         if (key === 'mealplan' && !Array.isArray(plugins[key].meals)) plugins[key].meals = [];
+        if (key === 'karaoke' && !Array.isArray(plugins[key].songs)) plugins[key].songs = JSON.parse(JSON.stringify(DEFAULT_STATE.plugins.karaoke.songs));
       });
       return plugins;
     }
@@ -910,6 +924,31 @@
           saveState();
           mascotSpeak(`沒問題！已將「${item}」加入採買清單了。`);
           showToast(`🛒 已加入採買：${item}`);
+          return;
+        }
+      }
+
+      // 規則 2.5：偵測卡拉OK記歌指令（例如：「記歌 追追追 黃妃」、「點歌單 浪子回頭」）
+      if (/^(記歌|點歌本|點歌單|新增歌曲)/.test(text)) {
+        const rawSong = text.replace(/^(記歌|點歌本|點歌單|新增歌曲)[:：\s]*/, '').trim();
+        if (rawSong) {
+          const parts = rawSong.split(/\s+/);
+          const title = parts[0];
+          const artist = parts.slice(1).join(' ');
+          appState.plugins.karaoke.enabled = true;
+          appState.plugins.karaoke.songs = Array.isArray(appState.plugins.karaoke.songs) ? appState.plugins.karaoke.songs : [];
+          appState.plugins.karaoke.songs.unshift({
+            id: Date.now(),
+            title,
+            artist,
+            lang: '國語',
+            keyShift: '原調',
+            mood: '拿手招牌',
+            lyricHint: ''
+          });
+          saveState();
+          mascotSpeak(`已幫您把「${title}」${artist ? `（${artist}）` : ''}收進卡拉OK歌本囉！`);
+          showToast(`🎤 已收錄歌曲：${title}`);
           return;
         }
       }
@@ -2289,11 +2328,13 @@ ${event.tag || '家庭提醒'}`);
       const collection = key === 'utilities' ? (plugin.bills || [])
         : key === 'mealplan' ? (plugin.meals || [])
           : key === 'travel' ? (plugin.trips || [])
-            : (plugin.medications || []);
+            : key === 'karaoke' ? (plugin.songs || [])
+              : (plugin.medications || []);
       const countLabel = key === 'utilities' ? `未繳 ${collection.filter(item => !item.paid).length} 筆`
         : key === 'mealplan' ? `已安排 ${collection.length} 餐`
           : key === 'travel' ? `${collection.length} 趟旅程`
-            : `${collection.length} 種用藥`;
+            : key === 'karaoke' ? `共收錄 ${collection.length} 首拿手歌`
+              : `${collection.length} 種用藥`;
       return `
         <article class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r ${plugin.color} text-white shadow-lg space-y-3">
           <div class="flex items-start justify-between gap-3">
@@ -2319,6 +2360,7 @@ ${event.tag || '家庭提醒'}`);
       if (key === 'mealplan') return renderMealFeature(plugin);
       if (key === 'travel') return renderTravelFeature(plugin);
       if (key === 'medication') return renderMedicationFeature(plugin);
+      if (key === 'karaoke') return renderKaraokeFeature(plugin);
       return '<p class="text-base">此功能尚未提供管理畫面。</p>';
     }
 
@@ -2329,7 +2371,11 @@ ${event.tag || '家庭提醒'}`);
     function pluginEntryBeingEdited(key) {
       if (!editingPluginEntry || editingPluginEntry.key !== key) return null;
       const plugin = appState.plugins[key];
-      const list = key === 'utilities' ? plugin.bills : key === 'mealplan' ? plugin.meals : key === 'travel' ? plugin.trips : plugin.medications;
+      const list = key === 'utilities' ? plugin.bills
+        : key === 'mealplan' ? plugin.meals
+          : key === 'travel' ? plugin.trips
+            : key === 'karaoke' ? plugin.songs
+              : plugin.medications;
       return list.find(item => Number(item.id) === Number(editingPluginEntry.id)) || null;
     }
 
@@ -2380,6 +2426,239 @@ ${event.tag || '家庭提醒'}`);
       const form = pluginFormIsOpen('medication') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><p class="text-sm font-bold">請依藥袋或醫療專業人員指示輸入，家庭管家不會提供用藥建議。</p><h4 class="font-black">${edit ? '修改用藥資料' : '新增用藥資料'}</h4><input id="plugin-med-name" type="text" value="${escapeHTML(edit?.name || '')}" placeholder="藥品名稱" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="grid grid-cols-2 gap-2"><input id="plugin-med-member" type="text" value="${escapeHTML(edit?.member || '')}" placeholder="使用家人" class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-med-dose" type="text" value="${escapeHTML(edit?.dose || '')}" placeholder="份量（自行填寫）" class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/></div><label class="block text-sm font-bold">提醒時間</label><input id="plugin-med-time" type="time" value="${escapeHTML(edit?.time || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><select id="plugin-med-reminder" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"><option value="0" ${reminder === 0 ? 'selected' : ''}>準時提醒</option><option value="5" ${reminder === 5 ? 'selected' : ''}>提前 5 分鐘</option><option value="10" ${reminder === 10 ? 'selected' : ''}>提前 10 分鐘</option><option value="30" ${reminder === 30 ? 'selected' : ''}>提前 30 分鐘</option></select><div class="flex gap-2"><button onclick="savePluginEntry('medication')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增用藥資料'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
       return `${form}<div class="space-y-2">${list}</div><p class="text-xs font-bold text-white/80">提醒仰賴家庭管家在前景開啟，不能取代醫療指示或 iPhone 背景推播。</p>`;
     }
+
+    // 🎤 我的卡拉OK歌本擴充模組（支援語種篩選、字數計算、歌詞提示、升降Key、隨機抽歌、YouTube伴唱、批次匯入）
+    let karaokeFilterLang = '全部';
+    let karaokeSearchQuery = '';
+    let karaokeBatchOpen = false;
+    let karaokePickedSongId = null;
+
+    function countSongTitleChars(title) {
+      const cleaned = String(title || '').replace(/\s+/g, '');
+      return Array.from(cleaned).length;
+    }
+
+    function renderKaraokeFeature(plugin) {
+      const songs = Array.isArray(plugin.songs) ? plugin.songs : [];
+      const langs = ['全部', '國語', '台語', '男女對唱', '懷舊老歌', '日文/西洋'];
+      const q = karaokeSearchQuery.trim().toLowerCase();
+
+      const filtered = songs.filter(s => {
+        const matchLang = karaokeFilterLang === '全部' || s.lang === karaokeFilterLang;
+        if (!matchLang) return false;
+        if (!q) return true;
+        const haystack = `${s.title || ''} ${s.artist || ''} ${s.lyricHint || ''} ${s.mood || ''}`.toLowerCase();
+        return haystack.includes(q);
+      });
+
+      const pickedSong = karaokePickedSongId !== null
+        ? songs.find(s => Number(s.id) === Number(karaokePickedSongId))
+        : null;
+
+      const edit = pluginEntryBeingEdited('karaoke');
+      const formLang = edit?.lang || '國語';
+      const formKeyShift = edit?.keyShift || '原調';
+      const formMood = edit?.mood || '拿手招牌';
+
+      const formHTML = pluginFormIsOpen('karaoke') ? `
+        <div class="rounded-2xl bg-black/25 p-3.5 space-y-2.5 border border-white/20">
+          <h4 class="font-black text-lg">${edit ? '✏️ 修改歌曲資料' : '➕ 新增我的拿手歌'}</h4>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="plugin-song-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="歌名（必填，如：家後）"
+              class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold" />
+            <input id="plugin-song-artist" type="text" value="${escapeHTML(edit?.artist || '')}" placeholder="歌手（如：江蕙）"
+              class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold" />
+          </div>
+          <input id="plugin-song-lyric" type="text" value="${escapeHTML(edit?.lyricHint || '')}" placeholder="記憶歌詞 / 副歌提示（防忘記歌名用）"
+            class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold" />
+          <div class="grid grid-cols-3 gap-2">
+            <select id="plugin-song-lang" aria-label="語種分類" class="min-w-0 px-2.5 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm font-bold">
+              ${['國語', '台語', '男女對唱', '懷舊老歌', '日文/西洋'].map(l => `<option value="${l}" ${l === formLang ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+            <select id="plugin-song-key" aria-label="升降Key" class="min-w-0 px-2.5 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm font-bold">
+              ${['原調', '升 1 Key', '升 2 Key', '降 1 Key', '降 2 Key', '降 3 Key'].map(k => `<option value="${k}" ${k === formKeyShift ? 'selected' : ''}>${k}</option>`).join('')}
+            </select>
+            <select id="plugin-song-mood" aria-label="點歌時機" class="min-w-0 px-2.5 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm font-bold">
+              ${['拿手招牌', '開嗓必唱', '炒熱氣氛', '深情慢歌', '男女對唱'].map(m => `<option value="${m}" ${m === formMood ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="savePluginEntry('karaoke')" class="flex-1 px-4 py-3 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base">${edit ? '儲存修改' : '收進歌本'}</button>
+            <button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold text-base">取消</button>
+          </div>
+        </div>
+      ` : '';
+
+      const batchHTML = karaokeBatchOpen ? `
+        <div class="rounded-2xl bg-black/25 p-3.5 space-y-2.5 border border-white/20">
+          <h4 class="font-black text-lg">📋 整批匯入歌單（一行一首）</h4>
+          <p class="text-xs text-white/85 leading-relaxed">格式範例：<code>追追追 - 黃妃</code> 或只寫歌名 <code>家後</code>，一次可貼上多首！</p>
+          <textarea id="karaoke-batch-textarea" rows="4" placeholder="小酒窩 - 林俊傑&#10;家後 - 江蕙&#10;浪子回頭 - 茄子蛋"
+            class="w-full p-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold"></textarea>
+          <div class="flex gap-2">
+            <button onclick="importKaraokeBatch()" class="flex-1 py-2.5 rounded-xl bg-[#10B981] text-white font-black text-base">確認匯入</button>
+            <button onclick="toggleKaraokeBatch()" class="px-4 py-2.5 rounded-xl bg-white/15 font-bold text-base">關閉</button>
+          </div>
+        </div>
+      ` : '';
+
+      const pickedBannerHTML = pickedSong ? `
+        <div class="rounded-2xl bg-[#FDE047] text-slate-950 p-3.5 shadow-md space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black bg-slate-950 text-[#FDE047] px-2.5 py-0.5 rounded-full">🎲 管家為您抽選</span>
+            <button onclick="clearPickedKaraokeSong()" class="text-xs font-black px-2 py-0.5 rounded-lg bg-black/15">關閉</button>
+          </div>
+          <p class="text-xl font-black">《${escapeHTML(pickedSong.title)}》${pickedSong.artist ? ` - ${escapeHTML(pickedSong.artist)}` : ''}（${countSongTitleChars(pickedSong.title)}字）</p>
+          ${pickedSong.lyricHint ? `<p class="text-sm font-bold">🎵 提示：「${escapeHTML(pickedSong.lyricHint)}」</p>` : ''}
+        </div>
+      ` : '';
+
+      const listHTML = filtered.length ? filtered.map(song => {
+        const charCount = countSongTitleChars(song.title);
+        const ytQuery = encodeURIComponent(`${song.title} ${song.artist || ''} KTV 伴唱`);
+        const ytUrl = `https://www.youtube.com/results?search_query=${ytQuery}`;
+        return `
+          <div class="rounded-2xl bg-black/20 p-3.5 space-y-2 border border-white/15">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black whitespace-nowrap">${charCount}字</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/35 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.lang || '國語')}</span>
+                  ${song.keyShift && song.keyShift !== '原調' ? `<span class="px-2.5 py-0.5 rounded-full bg-[#FDE047] text-slate-950 text-xs font-black whitespace-nowrap">🎹 ${escapeHTML(song.keyShift)}</span>` : ''}
+                  ${song.mood ? `<span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.mood)}</span>` : ''}
+                </div>
+                <h4 class="text-xl font-black break-words">《${escapeHTML(song.title)}》</h4>
+                ${song.artist ? `<p class="text-base font-bold text-white/90">歌手：${escapeHTML(song.artist)}</p>` : ''}
+              </div>
+            </div>
+            ${song.lyricHint ? `
+              <div class="px-3 py-2 rounded-xl bg-black/25 text-sm font-bold text-amber-200">
+                🎵 旋律提示：「${escapeHTML(song.lyricHint)}」
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
+              <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-2 rounded-xl bg-[#FF0000] text-white font-black text-sm flex items-center gap-1 whitespace-nowrap active:scale-95">
+                <span>▶️</span><span>YouTube伴唱</span>
+              </a>
+              <div class="flex items-center gap-1.5 ml-auto">
+                <button onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm whitespace-nowrap">編輯</button>
+                <button onclick="deletePluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-red-800/80 font-bold text-sm whitespace-nowrap">刪除</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') : '<p class="text-base text-white/90 py-2">找不到符合的歌曲，按右上角「+ 新增」把會唱的歌記下來吧！</p>';
+
+      return `
+        ${formHTML}
+        ${batchHTML}
+        ${pickedBannerHTML}
+        <!-- 快捷操作列：隨機抽歌 + 批次匯入 -->
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="pickRandomKaraokeSong()"
+            class="py-2.5 px-3 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>🎲</span><span>幫我抽一首</span>
+          </button>
+          <button type="button" onclick="toggleKaraokeBatch()"
+            class="py-2.5 px-3 rounded-xl bg-white/20 text-white font-black text-base active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>📋</span><span>整批貼上匯入</span>
+          </button>
+        </div>
+
+        <!-- 搜尋框（可搜歌名、歌手或歌詞關鍵字） -->
+        <div class="relative">
+          <input type="text" value="${escapeHTML(karaokeSearchQuery)}" oninput="setKaraokeSearch(this.value)"
+            placeholder="🔍 搜歌名、歌手或記得的那句歌詞..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 text-white placeholder-white/70 border border-white/25 text-base font-bold focus:outline-none" />
+        </div>
+
+        <!-- 語種篩選膠囊 -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          ${langs.map(l => `
+            <button type="button" onclick="setKaraokeLangFilter('${l}')"
+              class="px-3 py-1.5 rounded-full text-sm font-black whitespace-nowrap transition ${karaokeFilterLang === l ? 'bg-white text-slate-950 shadow' : 'bg-black/25 text-white/90'}">
+              ${l}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="space-y-2.5">
+          ${listHTML}
+        </div>
+      `;
+    }
+
+    function setKaraokeLangFilter(lang) {
+      karaokeFilterLang = lang;
+      renderActivePlugins();
+    }
+
+    function setKaraokeSearch(val) {
+      karaokeSearchQuery = val;
+      renderActivePlugins();
+    }
+
+    function toggleKaraokeBatch() {
+      karaokeBatchOpen = !karaokeBatchOpen;
+      renderActivePlugins();
+    }
+
+    function pickRandomKaraokeSong() {
+      const songs = appState.plugins.karaoke?.songs || [];
+      if (!songs.length) {
+        showToast('歌本還是空的，先新增幾首拿手歌吧！');
+        return;
+      }
+      const pool = karaokeFilterLang === '全部'
+        ? songs
+        : songs.filter(s => s.lang === karaokeFilterLang);
+      const targetList = pool.length ? pool : songs;
+      const chosen = targetList[Math.floor(Math.random() * targetList.length)];
+      karaokePickedSongId = chosen.id;
+      renderActivePlugins();
+      mascotSpeak(`推薦您唱這首：《${chosen.title}》${chosen.artist ? `（${chosen.artist}）` : ''}，共 ${countSongTitleChars(chosen.title)} 個字！`);
+    }
+
+    function clearPickedKaraokeSong() {
+      karaokePickedSongId = null;
+      renderActivePlugins();
+    }
+
+    function importKaraokeBatch() {
+      const raw = document.getElementById('karaoke-batch-textarea')?.value || '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) {
+        showToast('請先貼上歌曲清單');
+        return;
+      }
+      const plugin = appState.plugins.karaoke;
+      plugin.songs = Array.isArray(plugin.songs) ? plugin.songs : [];
+      let added = 0;
+      lines.forEach((line, idx) => {
+        const parts = line.split(/\s*[-－—–/／]\s*/);
+        const title = (parts[0] || '').trim();
+        const artist = (parts[1] || '').trim();
+        if (!title) return;
+        const exists = plugin.songs.some(s => s.title.toLowerCase() === title.toLowerCase());
+        if (!exists) {
+          plugin.songs.unshift({
+            id: Date.now() + idx,
+            title,
+            artist,
+            lang: '國語',
+            keyShift: '原調',
+            mood: '拿手招牌',
+            lyricHint: ''
+          });
+          added += 1;
+        }
+      });
+      karaokeBatchOpen = false;
+      saveState();
+      showToast(added ? `🎤 成功匯入 ${added} 首歌曲！` : '清單中的歌曲都已經在歌本裡囉');
+    }
+
 
     function togglePluginForm(key) {
       if (openPluginFormKey === key && !editingPluginEntry) openPluginFormKey = '';
@@ -2443,6 +2722,17 @@ ${event.tag || '家庭提醒'}`);
           logs: edit && Array.isArray(edit.logs) ? edit.logs : []
         };
         if (!value.name || !value.time) { showToast('請填寫藥品名稱和提醒時間'); return; }
+      } else if (key === 'karaoke') {
+        list = plugin.songs;
+        value = {
+          title: document.getElementById('plugin-song-title').value.trim(),
+          artist: document.getElementById('plugin-song-artist').value.trim(),
+          lyricHint: document.getElementById('plugin-song-lyric').value.trim(),
+          lang: document.getElementById('plugin-song-lang').value,
+          keyShift: document.getElementById('plugin-song-key').value,
+          mood: document.getElementById('plugin-song-mood').value
+        };
+        if (!value.title) { showToast('請填寫歌名'); return; }
       } else return;
 
       if (edit) {
@@ -2467,7 +2757,11 @@ ${event.tag || '家庭提醒'}`);
     function deletePluginEntry(key, id) {
       const plugin = appState.plugins[key];
       if (!plugin) return;
-      const list = key === 'utilities' ? plugin.bills : key === 'mealplan' ? plugin.meals : key === 'travel' ? plugin.trips : plugin.medications;
+      const list = key === 'utilities' ? plugin.bills
+        : key === 'mealplan' ? plugin.meals
+          : key === 'travel' ? plugin.trips
+            : key === 'karaoke' ? plugin.songs
+              : plugin.medications;
       const item = list.find(entry => Number(entry.id) === Number(id));
       if (!item || !confirm(`確定刪除「${item.title || item.name}」嗎？`)) return;
       const index = list.findIndex(entry => Number(entry.id) === Number(id));
