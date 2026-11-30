@@ -184,7 +184,7 @@
     }
   </style>
 </head>
-<body class="theme-dark select-none">
+<body class="theme-dark">
 
   <!-- 頂部功能導覽列（日期、主題切換、擴充中心、iPhone安裝教學） -->
   <header class="sticky top-0 z-30 px-4 pt-3 pb-2 backdrop-blur-md bg-opacity-80 flex items-center justify-between border-b border-white/10" style="background-color: var(--bottom-bar-bg);">
@@ -801,7 +801,7 @@
     }
 
     function applyTheme(theme) {
-      document.body.className = `theme-${theme} select-none`;
+      document.body.className = `theme-${theme}`;
       const iconEl = document.getElementById('theme-icon');
       const labelEl = document.getElementById('theme-label');
       if (theme === 'dark') {
@@ -974,10 +974,8 @@
       const micBtn = document.getElementById('mic-btn');
 
       if (!SpeechRecognition) {
-        const demoCommands = ['買鮮奶和吐司', '晚餐吃牛肉麵 220元', '明天晚上八點倒垃圾'];
-        const sample = demoCommands[Math.floor(Math.random() * demoCommands.length)];
-        document.getElementById('butler-input').value = sample;
-        mascotSpeak(`已為您填入示範指令「${sample}」，點擊右側白色聲波鈕即可送出！`);
+        mascotSpeak('此瀏覽器不支援網頁語音辨識。建議直接點輸入框，再按 iPhone 鍵盤上的「🎙️ 麥克風」進行語音輸入最穩定！');
+        showToast('💡 可點輸入框後使用 iPhone 鍵盤上的麥克風語音輸入');
         return;
       }
 
@@ -986,32 +984,53 @@
         return;
       }
 
-      recognition = new SpeechRecognition();
-      recognition.lang = 'zh-TW';
-      recognition.interimResults = false;
+      try {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'zh-TW';
+        recognition.interimResults = false;
 
-      recognition.onstart = () => {
-        isListening = true;
-        micBtn.classList.add('bg-[#FF3B30]', 'text-white', 'animate-pulse');
-        mascotSpeak('我正在聽您說話，請講出要採買、記帳或提醒的事項...');
-      };
+        recognition.onstart = () => {
+          isListening = true;
+          micBtn.classList.add('bg-[#FF3B30]', 'text-white', 'animate-pulse');
+          mascotSpeak('正在聆聽中（可說出歌名、歌手或指令）...');
+        };
 
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        document.getElementById('butler-input').value = transcript;
-        handleCommandSubmit();
-      };
+        recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          const karaokeInput = document.getElementById('karaoke-search-input');
+          if (document.activeElement === karaokeInput && karaokeInput) {
+            karaokeInput.value = transcript;
+            updateKaraokeSearchInPlace(transcript);
+            mascotSpeak(`已為您搜尋歌本：「${transcript}」`);
+          } else {
+            document.getElementById('butler-input').value = transcript;
+            handleCommandSubmit();
+          }
+        };
 
-      recognition.onerror = () => {
-        mascotSpeak('剛剛沒有聽清楚，請再按一次麥克風或直接打字告訴我喔！');
-      };
+        recognition.onerror = (event) => {
+          isListening = false;
+          micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
+          const code = event?.error || '';
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            mascotSpeak('iPhone 網頁語音被限制了，請點輸入框並按「iPhone 鍵盤上的麥克風」直接語音輸入！');
+            showToast('⚠️ 建議改用 iPhone 鍵盤上的麥克風語音輸入');
+          } else {
+            mascotSpeak('語音辨識已結束，您也可以直接點輸入框用鍵盤麥克風說話喔！');
+          }
+        };
 
-      recognition.onend = () => {
+        recognition.onend = () => {
+          isListening = false;
+          micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
+        };
+
+        recognition.start();
+      } catch (e) {
         isListening = false;
         micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
-      };
-
-      recognition.start();
+        mascotSpeak('無法啟動網頁語音，請點輸入框後使用 iPhone 鍵盤上的麥克風輸入。');
+      }
     }
 
     /**
@@ -2430,33 +2449,172 @@ ${event.tag || '家庭提醒'}`);
       return `${form}<div class="space-y-2">${list}</div><p class="text-xs font-bold text-white/80">提醒仰賴家庭管家在前景開啟，不能取代醫療指示或 iPhone 背景推播。</p>`;
     }
 
-    // 🎤 我的卡拉OK歌本擴充模組（支援語種篩選、字數計算、歌詞提示、升降Key、隨機抽歌、YouTube伴唱、批次匯入）
+    // 🎤 我的卡拉OK歌本擴充模組（KTV操作習慣：字數快選、語種篩選、精選歌單一鍵加入、即時搜尋不中斷輸入）
     let karaokeFilterLang = '全部';
+    let karaokeFilterChars = '全部';
     let karaokeSearchQuery = '';
     let karaokeBatchOpen = false;
+    let karaokeCatalogOpen = false;
     let karaokePickedSongId = null;
+    let karaokeCompactMode = false;
+
+    const KTV_POPULAR_CATALOG = [
+      { title: '愛拼才會贏', artist: '葉啟田', lang: '台語', mood: '炒熱氣氛', lyricHint: '一時失志不免怨嘆，一時落魄不免膽寒' },
+      { title: '酒後的心聲', artist: '江蕙', lang: '台語', mood: '深情慢歌', lyricHint: '為何乎我醉，乎我醉，乎我醉袂醒' },
+      { title: '車站', artist: '張秀卿', lang: '台語', mood: '拿手招牌', lyricHint: '火車已經到車站，阮的心頭漸漸重' },
+      { title: '志明與春嬌', artist: '五月天', lang: '台語', mood: '開嗓必唱', lyricHint: '志明啊，咱甘有影彼呢甘願' },
+      { title: '愛情限時批', artist: '伍佰 & 萬芳', lang: '男女對唱', mood: '男女對唱', lyricHint: '想要問你敢括會曉，想欲問你敢括會曉' },
+      { title: '有一種悲傷', artist: 'A-Lin', lang: '國語', mood: '深情慢歌', lyricHint: '我愛你，卻不能說，只能放你在心底' },
+      { title: '刻在我心底的名字', artist: '盧廣仲', lang: '國語', mood: '拿手招牌', lyricHint: '刻在我心底的名字，忘記了時間這回事' },
+      { title: '月亮代表我的心', artist: '鄧麗君', lang: '懷舊老歌', mood: '深情慢歌', lyricHint: '你問我愛你有多深，我愛你有幾分' },
+      { title: '甜蜜蜜', artist: '鄧麗君', lang: '懷舊老歌', mood: '開嗓必唱', lyricHint: '甜蜜蜜，你笑得甜蜜蜜' },
+      { title: '千千闋歌', artist: '陳慧嫻', lang: '懷舊老歌', mood: '深情慢歌', lyricHint: '來日縱是千千闋歌，飄於遠方我路過' },
+      { title: '屋頂', artist: '吳宗憲 / 溫嵐', lang: '男女對唱', mood: '男女對唱', lyricHint: '半夜三點鐘，醒來又睡不著' },
+      { title: '你最珍貴', artist: '張學友 / 高慧君', lang: '男女對唱', mood: '男女對唱', lyricHint: '有你陪在我身邊，永遠都不覺得累' },
+      { title: '浪子回頭', artist: '茄子蛋', lang: '台語', mood: '炒熱氣氛', lyricHint: '菸一支一支點，酒一杯一杯乾' },
+      { title: '雙節棍', artist: '周杰倫', lang: '國語', mood: '炒熱氣氛', lyricHint: '快使用雙節棍，哼哼哈兮' }
+    ];
 
     function countSongTitleChars(title) {
       const cleaned = String(title || '').replace(/\s+/g, '');
       return Array.from(cleaned).length;
     }
 
-    function renderKaraokeFeature(plugin) {
-      const songs = Array.isArray(plugin.songs) ? plugin.songs : [];
-      const langs = ['全部', '國語', '台語', '男女對唱', '懷舊老歌', '日文/西洋'];
+    function getFilteredKaraokeSongs(songs) {
       const q = karaokeSearchQuery.trim().toLowerCase();
       const qNorm = normalizeSearchText(q);
-
-      const filtered = songs.filter(s => {
+      return songs.filter(s => {
         const matchLang = karaokeFilterLang === '全部' || s.lang === karaokeFilterLang;
         if (!matchLang) return false;
+        const cCount = countSongTitleChars(s.title);
+        if (karaokeFilterChars !== '全部') {
+          if (karaokeFilterChars === '6字+' && cCount < 6) return false;
+          if (karaokeFilterChars !== '6字+' && String(cCount) !== karaokeFilterChars) return false;
+        }
         if (!q) return true;
         const rawHaystack = `${s.title || ''} ${s.artist || ''} ${s.lyricHint || ''} ${s.mood || ''} ${s.lang || ''}`.toLowerCase();
         if (rawHaystack.includes(q)) return true;
         if (!qNorm) return false;
-        const normHaystack = normalizeSearchText(rawHaystack);
-        return normHaystack.includes(qNorm);
+        return normalizeSearchText(rawHaystack).includes(qNorm);
       });
+    }
+
+    function renderKaraokeSongListHTML(filtered, totalCount) {
+      const q = karaokeSearchQuery.trim();
+      const listHTML = filtered.length ? filtered.map(song => {
+        const charCount = countSongTitleChars(song.title);
+        const ytQuery = encodeURIComponent(`${song.title} ${song.artist || ''} KTV 伴唱`);
+        const ytUrl = `https://www.youtube.com/results?search_query=${ytQuery}`;
+        if (karaokeCompactMode) {
+          return `
+            <div class="rounded-xl bg-black/20 px-3 py-2.5 border border-white/15 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-2 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black shrink-0">${charCount}字</span>
+                  <span class="text-base font-black truncate">《${escapeHTML(song.title)}》</span>
+                  ${song.artist ? `<span class="text-xs font-bold text-white/80 truncate">${escapeHTML(song.artist)}</span>` : ''}
+                </div>
+                ${song.lyricHint ? `<p class="text-xs font-bold text-amber-200 truncate mt-0.5">🎵 ${escapeHTML(song.lyricHint)}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#FF0000] text-white font-black text-xs whitespace-nowrap">▶️ 伴唱</a>
+                <button type="button" onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-2.5 py-1.5 rounded-lg bg-white/15 font-bold text-xs whitespace-nowrap">編輯</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="rounded-2xl bg-black/20 p-3.5 space-y-2 border border-white/15">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black whitespace-nowrap">${charCount}字</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/35 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.lang || '國語')}</span>
+                  ${song.keyShift && song.keyShift !== '原調' ? `<span class="px-2.5 py-0.5 rounded-full bg-[#FDE047] text-slate-950 text-xs font-black whitespace-nowrap">🎹 ${escapeHTML(song.keyShift)}</span>` : ''}
+                  ${song.mood ? `<span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.mood)}</span>` : ''}
+                </div>
+                <h4 class="text-xl font-black break-words">《${escapeHTML(song.title)}》</h4>
+                ${song.artist ? `<p class="text-base font-bold text-white/90">歌手：${escapeHTML(song.artist)}</p>` : ''}
+              </div>
+            </div>
+            ${song.lyricHint ? `
+              <div class="px-3 py-2 rounded-xl bg-black/25 text-sm font-bold text-amber-200">
+                🎵 旋律提示：「${escapeHTML(song.lyricHint)}」
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
+              <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-2 rounded-xl bg-[#FF0000] text-white font-black text-sm flex items-center gap-1 whitespace-nowrap active:scale-95">
+                <span>▶️</span><span>YouTube伴唱</span>
+              </a>
+              <div class="flex items-center gap-1.5 ml-auto">
+                <button type="button" onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm whitespace-nowrap">編輯</button>
+                <button type="button" onclick="deletePluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-red-800/80 font-bold text-sm whitespace-nowrap">刪除</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') : `
+        <div class="rounded-2xl bg-black/25 p-3.5 space-y-2.5 border border-white/15">
+          <p class="text-base font-bold text-white/95">歌本裡目前沒有符合「${escapeHTML(q || karaokeFilterLang)}」的歌曲。</p>
+          <div class="flex flex-wrap gap-2">
+            ${q ? `<button type="button" onclick="quickAddSearchedSongToKaraoke()" class="px-3.5 py-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm">＋ 直接把「${escapeHTML(q)}」加入歌本</button>` : ''}
+            <button type="button" onclick="toggleKaraokeCatalog()" class="px-3.5 py-2 rounded-xl bg-white/20 text-white font-black text-sm">🎵 從精選歌單挑選</button>
+          </div>
+        </div>
+      `;
+
+      const catalogHTML = karaokeCatalogOpen ? `
+        <div class="rounded-2xl bg-black/30 p-3.5 space-y-2.5 border border-amber-300/40">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-black text-base text-amber-200">🎵 精選 KTV 歌單（點一下直接加入歌本）</h4>
+            <button type="button" onclick="toggleKaraokeCatalog()" class="text-xs font-black px-2.5 py-1 rounded-lg bg-white/15">收起</button>
+          </div>
+          <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+            ${KTV_POPULAR_CATALOG.map((item, idx) => {
+              const alreadyAdded = (appState.plugins.karaoke?.songs || []).some(s => s.title === item.title);
+              return `
+                <div class="flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2">
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm font-black truncate">《${escapeHTML(item.title)}》· ${escapeHTML(item.artist)} <span class="text-xs opacity-75">(${countSongTitleChars(item.title)}字)</span></p>
+                    <p class="text-xs text-white/75 truncate">${escapeHTML(item.lang)} · ${escapeHTML(item.mood)}</p>
+                  </div>
+                  <button type="button" onclick="addCatalogSongToKaraoke(${idx})"
+                    class="px-3 py-1.5 rounded-lg text-xs font-black shrink-0 ${alreadyAdded ? 'bg-emerald-600/70 text-white' : 'bg-[#FDE047] text-slate-950'}">
+                    ${alreadyAdded ? '已收錄 ✓' : '+ 加入'}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <div id="karaoke-result-count" class="flex items-center justify-between px-1 text-xs font-bold text-white/85">
+          <span>顯示 ${filtered.length} / ${totalCount} 首${q ? `（搜尋：「${escapeHTML(q)}」）` : ''}</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleKaraokeCatalog()" class="px-2.5 py-1 rounded-lg bg-amber-400/25 text-amber-200 font-black">
+              ${karaokeCatalogOpen ? '隱藏精選庫' : '挑歌加入'}
+            </button>
+            <button type="button" onclick="toggleKaraokeCompactMode()" class="px-2.5 py-1 rounded-lg bg-black/25 text-white font-black">
+              ${karaokeCompactMode ? '完整卡片' : '精簡清單'}
+            </button>
+          </div>
+        </div>
+        ${catalogHTML}
+        <div id="karaoke-songs-items" class="space-y-2">
+          ${listHTML}
+        </div>
+      `;
+    }
+
+    function renderKaraokeFeature(plugin) {
+      const songs = Array.isArray(plugin.songs) ? plugin.songs : [];
+      const langs = ['全部', '國語', '台語', '男女對唱', '懷舊老歌', '日文/西洋'];
+      const charFilters = ['全部', '2', '3', '4', '5', '6字+'];
+      const filtered = getFilteredKaraokeSongs(songs);
 
       const pickedSong = karaokePickedSongId !== null
         ? songs.find(s => Number(s.id) === Number(karaokePickedSongId))
@@ -2490,8 +2648,8 @@ ${event.tag || '家庭提醒'}`);
             </select>
           </div>
           <div class="flex gap-2 pt-1">
-            <button onclick="savePluginEntry('karaoke')" class="flex-1 px-4 py-3 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base">${edit ? '儲存修改' : '收進歌本'}</button>
-            <button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold text-base">取消</button>
+            <button type="button" onclick="savePluginEntry('karaoke')" class="flex-1 px-4 py-3 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base">${edit ? '儲存修改' : '收進歌本'}</button>
+            <button type="button" onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold text-base">取消</button>
           </div>
         </div>
       ` : '';
@@ -2503,8 +2661,8 @@ ${event.tag || '家庭提醒'}`);
           <textarea id="karaoke-batch-textarea" rows="4" placeholder="小酒窩 - 林俊傑&#10;家後 - 江蕙&#10;浪子回頭 - 茄子蛋"
             class="w-full p-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold"></textarea>
           <div class="flex gap-2">
-            <button onclick="importKaraokeBatch()" class="flex-1 py-2.5 rounded-xl bg-[#10B981] text-white font-black text-base">確認匯入</button>
-            <button onclick="toggleKaraokeBatch()" class="px-4 py-2.5 rounded-xl bg-white/15 font-bold text-base">關閉</button>
+            <button type="button" onclick="importKaraokeBatch()" class="flex-1 py-2.5 rounded-xl bg-[#10B981] text-white font-black text-base">確認匯入</button>
+            <button type="button" onclick="toggleKaraokeBatch()" class="px-4 py-2.5 rounded-xl bg-white/15 font-bold text-base">關閉</button>
           </div>
         </div>
       ` : '';
@@ -2513,96 +2671,50 @@ ${event.tag || '家庭提醒'}`);
         <div class="rounded-2xl bg-[#FDE047] text-slate-950 p-3.5 shadow-md space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-black bg-slate-950 text-[#FDE047] px-2.5 py-0.5 rounded-full">🎲 管家為您抽選</span>
-            <button onclick="clearPickedKaraokeSong()" class="text-xs font-black px-2 py-0.5 rounded-lg bg-black/15">關閉</button>
+            <button type="button" onclick="clearPickedKaraokeSong()" class="text-xs font-black px-2 py-0.5 rounded-lg bg-black/15">關閉</button>
           </div>
           <p class="text-xl font-black">《${escapeHTML(pickedSong.title)}》${pickedSong.artist ? ` - ${escapeHTML(pickedSong.artist)}` : ''}（${countSongTitleChars(pickedSong.title)}字）</p>
           ${pickedSong.lyricHint ? `<p class="text-sm font-bold">🎵 提示：「${escapeHTML(pickedSong.lyricHint)}」</p>` : ''}
         </div>
       ` : '';
 
-      const listHTML = filtered.length ? filtered.map(song => {
-        const charCount = countSongTitleChars(song.title);
-        const ytQuery = encodeURIComponent(`${song.title} ${song.artist || ''} KTV 伴唱`);
-        const ytUrl = `https://www.youtube.com/results?search_query=${ytQuery}`;
-        if (karaokeCompactMode) {
-          return `
-            <div class="rounded-xl bg-black/20 px-3 py-2.5 border border-white/15 flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="px-2 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black shrink-0">${charCount}字</span>
-                  <span class="text-base font-black truncate">《${escapeHTML(song.title)}》</span>
-                  ${song.artist ? `<span class="text-xs font-bold text-white/80 truncate">${escapeHTML(song.artist)}</span>` : ''}
-                </div>
-                ${song.lyricHint ? `<p class="text-xs font-bold text-amber-200 truncate mt-0.5">🎵 ${escapeHTML(song.lyricHint)}</p>` : ''}
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
-                  class="px-2.5 py-1.5 rounded-lg bg-[#FF0000] text-white font-black text-xs whitespace-nowrap">▶️ 伴唱</a>
-                <button onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-2.5 py-1.5 rounded-lg bg-white/15 font-bold text-xs whitespace-nowrap">編輯</button>
-              </div>
-            </div>
-          `;
-        }
-        return `
-          <div class="rounded-2xl bg-black/20 p-3.5 space-y-2 border border-white/15">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                  <span class="px-2.5 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black whitespace-nowrap">${charCount}字</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-black/35 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.lang || '國語')}</span>
-                  ${song.keyShift && song.keyShift !== '原調' ? `<span class="px-2.5 py-0.5 rounded-full bg-[#FDE047] text-slate-950 text-xs font-black whitespace-nowrap">🎹 ${escapeHTML(song.keyShift)}</span>` : ''}
-                  ${song.mood ? `<span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.mood)}</span>` : ''}
-                </div>
-                <h4 class="text-xl font-black break-words">《${escapeHTML(song.title)}》</h4>
-                ${song.artist ? `<p class="text-base font-bold text-white/90">歌手：${escapeHTML(song.artist)}</p>` : ''}
-              </div>
-            </div>
-            ${song.lyricHint ? `
-              <div class="px-3 py-2 rounded-xl bg-black/25 text-sm font-bold text-amber-200">
-                🎵 旋律提示：「${escapeHTML(song.lyricHint)}」
-              </div>
-            ` : ''}
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
-              <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
-                class="px-3 py-2 rounded-xl bg-[#FF0000] text-white font-black text-sm flex items-center gap-1 whitespace-nowrap active:scale-95">
-                <span>▶️</span><span>YouTube伴唱</span>
-              </a>
-              <div class="flex items-center gap-1.5 ml-auto">
-                <button onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm whitespace-nowrap">編輯</button>
-                <button onclick="deletePluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-red-800/80 font-bold text-sm whitespace-nowrap">刪除</button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('') : `<p class="text-base text-white/90 py-2">${q || karaokeFilterLang !== '全部' ? '找不到符合的歌曲，試試其他關鍵字或語種分類。' : '歌本還是空的，按「+ 新增」把會唱的歌記下來吧！'}</p>`;
-
       return `
         ${formHTML}
         ${batchHTML}
         ${pickedBannerHTML}
-        <!-- 快捷操作列：隨機抽歌 + 批次匯入 -->
-        <div class="grid grid-cols-2 gap-2">
+        <!-- 快捷操作列：隨機抽歌 + 精選歌單挑選 / 批次匯入 -->
+        <div class="grid grid-cols-3 gap-1.5">
           <button type="button" onclick="pickRandomKaraokeSong()"
-            class="py-2.5 px-3 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-            <span>🎲</span><span>幫我抽一首</span>
+            class="py-2.5 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>🎲</span><span>抽一首</span>
+          </button>
+          <button type="button" onclick="toggleKaraokeCatalog()"
+            class="py-2.5 px-2 rounded-xl bg-[#10B981] text-white font-black text-sm shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>🎵</span><span>精選挑歌</span>
           </button>
           <button type="button" onclick="toggleKaraokeBatch()"
-            class="py-2.5 px-3 rounded-xl bg-white/20 text-white font-black text-base active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-            <span>📋</span><span>整批貼上匯入</span>
+            class="py-2.5 px-2 rounded-xl bg-white/20 text-white font-black text-sm active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>📋</span><span>整批匯入</span>
           </button>
         </div>
 
-        <!-- 搜尋框（可搜歌名、歌手或歌詞關鍵字，保留輸入焦點） -->
+        <!-- 搜尋框：打字/注音選字/語音都不重建整個區塊，避免鍵盤跳掉 -->
         <div class="relative flex items-center gap-1.5">
-          <input id="karaoke-search-input" type="text" value="${escapeHTML(karaokeSearchQuery)}"
-            oninput="setKaraokeSearch(this.value, this.selectionStart, this.selectionEnd)"
+          <input id="karaoke-search-input" type="search" enterkeyhint="search" autocomplete="off"
+            value="${escapeHTML(karaokeSearchQuery)}"
+            oninput="updateKaraokeSearchInPlace(this.value)"
+            oncompositionend="updateKaraokeSearchInPlace(this.value)"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); updateKaraokeSearchInPlace(this.value); }"
             placeholder="🔍 搜歌名、歌手或記得的那句歌詞..."
-            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/35 text-white placeholder-white/70 border border-white/25 text-base font-bold focus:outline-none focus:border-white/60" />
-          ${karaokeSearchQuery ? `<button type="button" onclick="clearKaraokeSearch()" aria-label="清除搜尋" class="px-3 py-2.5 rounded-xl bg-white/20 text-white font-black text-sm shrink-0">清除</button>` : ''}
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-950/90 text-white placeholder-white/70 border border-white/35 text-base font-bold focus:outline-none focus:border-[#FDE047]" />
+          <button type="button" onclick="updateKaraokeSearchInPlace(document.getElementById('karaoke-search-input')?.value || '')"
+            class="px-3 py-2.5 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm shrink-0">查詢</button>
+          <button id="karaoke-clear-btn" type="button" onclick="clearKaraokeSearch()" aria-label="清除搜尋"
+            class="${karaokeSearchQuery ? '' : 'hidden'} px-2.5 py-2.5 rounded-xl bg-white/20 text-white font-black text-sm shrink-0">清除</button>
         </div>
 
         <!-- 語種篩選膠囊 -->
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           ${langs.map(l => `
             <button type="button" onclick="setKaraokeLangFilter('${l}')"
               class="px-3 py-1.5 rounded-full text-sm font-black whitespace-nowrap transition ${karaokeFilterLang === l ? 'bg-white text-slate-950 shadow' : 'bg-black/25 text-white/90'}">
@@ -2611,20 +2723,22 @@ ${event.tag || '家庭提醒'}`);
           `).join('')}
         </div>
 
-        <div class="flex items-center justify-between px-1 text-xs font-bold text-white/85">
-          <span>顯示 ${filtered.length} / ${songs.length} 首${karaokeSearchQuery.trim() ? `（搜尋：「${escapeHTML(karaokeSearchQuery.trim())}」）` : ''}</span>
-          <button type="button" onclick="toggleKaraokeCompactMode()" class="px-2.5 py-1 rounded-lg bg-black/25 text-white font-black">
-            ${karaokeCompactMode ? '切換完整卡片' : '精簡清單（少滑動）'}
-          </button>
+        <!-- 仿 KTV 點歌機：字數快速篩選列 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <span class="text-xs font-black text-white/80 shrink-0">字數：</span>
+          ${charFilters.map(cf => `
+            <button type="button" onclick="setKaraokeCharFilter('${cf}')"
+              class="px-2.5 py-1 rounded-lg text-xs font-black whitespace-nowrap transition ${karaokeFilterChars === cf ? 'bg-[#FDE047] text-slate-950 shadow' : 'bg-black/25 text-white/90'}">
+              ${cf === '全部' ? '全部' : (cf === '6字+' ? '6字以上' : `${cf}字`)}
+            </button>
+          `).join('')}
         </div>
 
-        <div class="space-y-2">
-          ${listHTML}
+        <div id="karaoke-song-list-container" class="space-y-2">
+          ${renderKaraokeSongListHTML(filtered, songs.length)}
         </div>
       `;
     }
-
-    let karaokeCompactMode = false;
 
     const collapsedPlugins = {};
     function isPluginCollapsed(key) {
@@ -2644,22 +2758,81 @@ ${event.tag || '家庭提醒'}`);
       renderActivePlugins();
     }
 
-    function setKaraokeSearch(val, selStart = null, selEnd = null) {
-      karaokeSearchQuery = val;
+    function setKaraokeCharFilter(cf) {
+      karaokeFilterChars = cf;
       renderActivePlugins();
-      const input = document.getElementById('karaoke-search-input');
-      if (input) {
-        input.focus();
-        const pos = typeof selStart === 'number' ? selStart : input.value.length;
-        const endPos = typeof selEnd === 'number' ? selEnd : pos;
-        try { input.setSelectionRange(pos, endPos); } catch (_) {}
+    }
+
+    function toggleKaraokeCatalog() {
+      karaokeCatalogOpen = !karaokeCatalogOpen;
+      renderActivePlugins();
+    }
+
+    function addCatalogSongToKaraoke(index) {
+      const item = KTV_POPULAR_CATALOG[index];
+      if (!item) return;
+      const plugin = appState.plugins.karaoke;
+      plugin.songs = Array.isArray(plugin.songs) ? plugin.songs : [];
+      if (plugin.songs.some(s => s.title === item.title)) {
+        showToast(`《${item.title}》已經在歌本裡囉`);
+        return;
+      }
+      plugin.songs.unshift({
+        id: Date.now() + index,
+        title: item.title,
+        artist: item.artist,
+        lang: item.lang,
+        keyShift: '原調',
+        mood: item.mood,
+        lyricHint: item.lyricHint
+      });
+      saveState();
+      showToast(`🎤 已將《${item.title}》加入歌本！`);
+    }
+
+    function quickAddSearchedSongToKaraoke() {
+      const q = karaokeSearchQuery.trim();
+      if (!q) return;
+      const plugin = appState.plugins.karaoke;
+      plugin.songs = Array.isArray(plugin.songs) ? plugin.songs : [];
+      plugin.songs.unshift({
+        id: Date.now(),
+        title: q,
+        artist: '',
+        lang: karaokeFilterLang === '全部' ? '國語' : karaokeFilterLang,
+        keyShift: '原調',
+        mood: '拿手招牌',
+        lyricHint: ''
+      });
+      saveState();
+      showToast(`🎤 已把「${q}」加入歌本！`);
+    }
+
+    // 只更新搜尋結果區塊，絕不銷毀搜尋框或中斷手機注音/鍵盤焦點
+    function updateKaraokeSearchInPlace(val) {
+      karaokeSearchQuery = String(val || '');
+      const clearBtn = document.getElementById('karaoke-clear-btn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !karaokeSearchQuery.trim());
+      }
+      const listContainer = document.getElementById('karaoke-song-list-container');
+      const songs = Array.isArray(appState.plugins.karaoke?.songs) ? appState.plugins.karaoke.songs : [];
+      if (listContainer) {
+        const filtered = getFilteredKaraokeSongs(songs);
+        listContainer.innerHTML = renderKaraokeSongListHTML(filtered, songs.length);
+      } else {
+        renderActivePlugins();
       }
     }
 
     function clearKaraokeSearch() {
       karaokeSearchQuery = '';
-      renderActivePlugins();
-      document.getElementById('karaoke-search-input')?.focus();
+      const input = document.getElementById('karaoke-search-input');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      updateKaraokeSearchInPlace('');
     }
 
     function toggleKaraokeCompactMode() {
