@@ -600,6 +600,7 @@
     const DEFAULT_STATE = {
       theme: 'dark', // 'dark' 或 'light'
       navApp: 'apple', // 'apple' (Apple 地圖) 或 'google' (Google 地圖)
+      callApp: 'phone', // 'phone' (一般電話) 或 'line' (LINE 通話)
       shopping: [
         { id: 1, text: '全脂鮮奶 2 瓶', category: '生鮮', done: false },
         { id: 2, text: '有機洗選雞蛋', category: '生鮮', done: false },
@@ -618,10 +619,10 @@
         { id: 4, item: '週末加油費用', amount: 1921, category: '交通出行', date: '4天前' }
       ],
       contacts: [
-        { id: 1, name: '爸爸手機', role: '緊急聯絡人', phone: '0912345678', color: 'from-[#2563EB] to-[#3B82F6]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
-        { id: 2, name: '媽媽手機', role: '緊急聯絡人', phone: '0923456789', color: 'from-[#EC4899] to-[#F43F5E]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
-        { id: 3, name: '慈濟家庭醫師診所', role: '常去診所', phone: '0223456789', color: 'from-[#10B981] to-[#059669]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
-        { id: 4, name: '119 緊急救護', role: '緊急救援', phone: '119', color: 'from-[#FF3B30] to-[#DC2626]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' }
+        { id: 1, name: '爸爸手機', role: '緊急聯絡人', phone: '0912345678', lineId: '', color: 'from-[#2563EB] to-[#3B82F6]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
+        { id: 2, name: '媽媽手機', role: '緊急聯絡人', phone: '0923456789', lineId: '', color: 'from-[#EC4899] to-[#F43F5E]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
+        { id: 3, name: '慈濟家庭醫師診所', role: '常去診所', phone: '0223456789', lineId: '', color: 'from-[#10B981] to-[#059669]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
+        { id: 4, name: '119 緊急救護', role: '緊急救援', phone: '119', lineId: '', color: 'from-[#FF3B30] to-[#DC2626]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' }
       ],
       // 家庭功能開關與各功能專屬資料
       plugins: {
@@ -1564,6 +1565,47 @@ ${event.tag || '家庭提醒'}`);
       showToast(appState.navApp === 'google' ? '已切換為 Google 地圖導航' : '已切換為 Apple 地圖導航');
     }
 
+    function setContactCallApp(provider) {
+      appState.callApp = provider === 'line' ? 'line' : 'phone';
+      saveState();
+      openModule('contacts');
+      showToast(appState.callApp === 'line' ? '已切換為 LINE 通話聯絡模式' : '已切換為一般電話撥號模式');
+    }
+
+    function normalizeLineTarget(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return '';
+      // 若使用者直接貼上 LINE 個人檔案專屬連結（如 https://line.me/ti/p/xxxx 或 line://ti/p/~xxxx）
+      const urlMatch = val.match(/(https?:\/\/line\.me\/[^\s]+|line:\/\/[^\s]+)/i);
+      if (urlMatch) return urlMatch[1];
+      // 若只輸入 LINE ID（移除開頭 @ 符號）
+      const cleanId = val.replace(/^@/, '');
+      return `https://line.me/ti/p/~${encodeURIComponent(cleanId)}`;
+    }
+
+    function openLineCallForContact(id) {
+      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
+      if (!contact) return;
+      const lineTarget = normalizeLineTarget(contact.lineId);
+      if (lineTarget) {
+        showToast(`💬 正在開啟「${contact.name}」的 LINE 視窗...`);
+        window.open(lineTarget, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      // 尚未設定 LINE ID / 連結時：自動複製聯絡人姓名並開啟 LINE，方便在搜尋欄直接貼上找人
+      const tempInput = document.createElement('textarea');
+      tempInput.value = contact.name;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(tempInput);
+
+      showToast(`📋 已複製「${contact.name}」，請在 LINE 搜尋欄貼上並撥打通話`);
+      setTimeout(() => {
+        window.open('https://line.me/R/', '_blank', 'noopener,noreferrer');
+      }, 350);
+    }
+
     function formatNowStamp() {
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
@@ -1587,6 +1629,7 @@ ${event.tag || '家庭提醒'}`);
 
     function renderContactsModuleHTML() {
       const navApp = appState.navApp === 'google' ? 'google' : 'apple';
+      const callApp = appState.callApp === 'line' ? 'line' : 'phone';
       const listHTML = appState.contacts.map(c => {
         const phoneLink = String(c.phone || '').replace(/[^+\d]/g, '');
         const color = CONTACT_COLORS.some(option => option.value === c.color)
@@ -1595,6 +1638,7 @@ ${event.tag || '家庭提醒'}`);
         const encodedPhone = encodeURIComponent(phoneLink);
         const navUrl = getContactNavUrl(c);
         const hasLoc = Boolean(navUrl);
+        const hasLine = Boolean(String(c.lineId || '').trim());
         const emergency = isEmergencyHotline(c);
         const hasCoords = c.lat !== null && c.lat !== undefined && c.lat !== '' && !Number.isNaN(Number(c.lat));
         const methodBadge = c.locationMethod === 'checkin'
@@ -1607,7 +1651,7 @@ ${event.tag || '家庭提醒'}`);
         const locationDisplay = String(c.address || '').trim()
           || (hasCoords ? `GPS：${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}` : '');
 
-        // 主操作列：緊急專線預設只顯示大顆「撥打」與「簡訊」（若手動設過住處仍可導航）
+        // 主操作列：緊急專線一律維持一般電話；一般聯絡人依「預設通話方式」切換 LINE 或一般電話
         let primaryActionsHTML = '';
         if (emergency && !hasLoc) {
           primaryActionsHTML = `
@@ -1620,6 +1664,30 @@ ${event.tag || '家庭提醒'}`);
                 class="h-12 px-3 rounded-xl bg-[#DBEAFE] text-blue-950 font-black text-lg shadow active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap">
                 <span>💬</span><span>緊急簡訊</span>
               </a>
+            </div>
+          `;
+        } else if (callApp === 'line' && !emergency) {
+          primaryActionsHTML = `
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="openLineCallForContact(${Number(c.id)})" aria-label="用LINE聯絡${escapeHTML(c.name)}"
+                class="h-12 px-2 rounded-xl bg-[#06C755] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                <span>💚</span><span>LINE</span>
+              </button>
+              <a href="tel:${encodedPhone}" aria-label="改用一般電話撥打${escapeHTML(c.name)}"
+                class="h-12 px-2 rounded-xl bg-white text-gray-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                <span>📞</span><span>電話</span>
+              </a>
+              ${hasLoc ? `
+                <a href="${navUrl}" target="_blank" rel="noopener noreferrer" aria-label="導航到${escapeHTML(c.name)}住處"
+                  class="h-12 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                  <span>🧭</span><span>導航</span>
+                </a>
+              ` : `
+                <button type="button" onclick="editContactItem(${Number(c.id)})"
+                  class="h-12 px-2 rounded-xl bg-black/20 border-2 border-dashed border-white/65 text-white font-black text-base active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                  <span>📍</span><span>設住處</span>
+                </button>
+              `}
             </div>
           `;
         } else {
@@ -1655,6 +1723,7 @@ ${event.tag || '家庭提醒'}`);
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">${escapeHTML(c.role || '親友聯絡')}</span>
+                  ${hasLine ? `<span class="text-xs font-black bg-[#06C755] text-white px-2.5 py-0.5 rounded-full whitespace-nowrap">💚 已綁定 LINE</span>` : ''}
                   ${methodBadge ? `<span class="text-xs font-black bg-white/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">${methodBadge}${c.locationUpdatedAt ? ` · ${escapeHTML(c.locationUpdatedAt)}` : ''}</span>` : ''}
                 </div>
                 <h4 class="text-xl font-black mt-1 truncate">${escapeHTML(c.name)}</h4>
@@ -1700,6 +1769,7 @@ ${event.tag || '家庭提醒'}`);
       const formName = editingContact ? escapeHTML(editingContact.name) : '';
       const formRole = editingContact ? escapeHTML(editingContact.role || '親友聯絡') : '親友聯絡';
       const formPhone = editingContact ? escapeHTML(editingContact.phone) : '';
+      const formLineId = editingContact ? escapeHTML(editingContact.lineId || '') : '';
       const formAddress = editingContact ? escapeHTML(editingContact.address || '') : '';
       const formLandmark = editingContact ? escapeHTML(editingContact.landmarkNote || '') : '';
       const formColor = editingContact && CONTACT_COLORS.some(option => option.value === editingContact.color)
@@ -1712,8 +1782,22 @@ ${event.tag || '家庭提醒'}`);
         : '尚未綁定 GPS 座標（可直接輸入下方住址，或用打卡／相片自動帶入）';
 
       return `
-        <!-- 頂部工具列：單行不折行預設地圖切換 + 快速新增按鈕 -->
+        <!-- 頂部工具列：預設通話方式 + 預設地圖切換 + 快速新增按鈕 -->
         <div class="space-y-2.5">
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-2">
+            <span class="text-sm sm:text-base font-black whitespace-nowrap shrink-0">📞 預設通話</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="setContactCallApp('phone')"
+                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${callApp === 'phone' ? 'bg-white text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
+                一般電話
+              </button>
+              <button type="button" onclick="setContactCallApp('line')"
+                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${callApp === 'line' ? 'bg-[#06C755] text-white shadow' : 'bg-white/10 text-slate-300'}">
+                💚 LINE通話
+              </button>
+            </div>
+          </div>
+
           <div class="p-3 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-2">
             <span class="text-sm sm:text-base font-black whitespace-nowrap shrink-0">🧭 預設地圖</span>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -1753,6 +1837,14 @@ ${event.tag || '家庭提醒'}`);
               class="min-w-0 px-3.5 py-3 rounded-xl bg-[#282B3A] border border-white/20 text-base font-bold">
               ${CONTACT_COLORS.map(option => `<option value="${option.value}" ${option.value === formColor ? 'selected' : ''}>${option.label}</option>`).join('')}
             </select>
+            <div class="col-span-2 space-y-1 pt-1">
+              <label for="new-contact-lineid" class="block text-sm font-black text-[#4ADE80]">💚 LINE ID 或 LINE 個人連結（選填，免打字可直接貼上）</label>
+              <input id="new-contact-lineid" type="text" placeholder="貼上 line.me 連結或輸入 LINE ID" value="${formLineId}"
+                class="w-full px-3.5 py-3 rounded-xl bg-black/30 border border-[#06C755]/45 text-base font-bold" />
+              <p class="text-xs opacity-80 leading-relaxed">
+                若未填寫，切換為「LINE通話」點擊聯絡時，會自動複製姓名並開啟 LINE 方便搜尋撥打。
+              </p>
+            </div>
           </div>
 
           <!-- 住處設定區塊（三種方式：1.打卡 2.住址 3.相片） -->
@@ -1912,6 +2004,7 @@ ${event.tag || '家庭提醒'}`);
       const nameVal = document.getElementById('new-contact-name')?.value || '';
       const roleVal = document.getElementById('new-contact-role')?.value || '';
       const phoneVal = document.getElementById('new-contact-phone')?.value || '';
+      const lineIdVal = document.getElementById('new-contact-lineid')?.value || '';
       const colorVal = document.getElementById('new-contact-color')?.value || '';
       const addrVal = document.getElementById('new-contact-address')?.value || '';
       const landmarkVal = document.getElementById('new-contact-landmark')?.value || '';
@@ -1921,6 +2014,7 @@ ${event.tag || '家庭提醒'}`);
       if (document.getElementById('new-contact-name')) document.getElementById('new-contact-name').value = nameVal;
       if (document.getElementById('new-contact-role')) document.getElementById('new-contact-role').value = roleVal;
       if (document.getElementById('new-contact-phone')) document.getElementById('new-contact-phone').value = phoneVal;
+      if (document.getElementById('new-contact-lineid')) document.getElementById('new-contact-lineid').value = lineIdVal;
       if (document.getElementById('new-contact-color') && colorVal) document.getElementById('new-contact-color').value = colorVal;
       if (document.getElementById('new-contact-address')) document.getElementById('new-contact-address').value = addrVal;
       if (document.getElementById('new-contact-landmark')) document.getElementById('new-contact-landmark').value = landmarkVal;
@@ -2056,6 +2150,7 @@ ${event.tag || '家庭提醒'}`);
       const name = document.getElementById('new-contact-name').value.trim();
       const role = document.getElementById('new-contact-role').value.trim() || '親友聯絡';
       const phone = document.getElementById('new-contact-phone').value.trim();
+      const lineId = document.getElementById('new-contact-lineid')?.value.trim() || '';
       const color = document.getElementById('new-contact-color').value;
       const address = document.getElementById('new-contact-address').value.trim();
       const landmarkNote = document.getElementById('new-contact-landmark').value.trim();
@@ -2085,7 +2180,7 @@ ${event.tag || '家庭提醒'}`);
 
       if (editingContactId !== null) {
         const contact = appState.contacts.find(c => Number(c.id) === Number(editingContactId));
-        if (contact) Object.assign(contact, { name, role, phone, color, ...locationPayload });
+        if (contact) Object.assign(contact, { name, role, phone, lineId, color, ...locationPayload });
         editingContactId = null;
         resetDraftContactLocation(null);
         saveState();
@@ -2094,7 +2189,7 @@ ${event.tag || '家庭提醒'}`);
         return;
       }
 
-      appState.contacts.push({ id: Date.now(), name, role, phone, color, ...locationPayload });
+      appState.contacts.push({ id: Date.now(), name, role, phone, lineId, color, ...locationPayload });
       resetDraftContactLocation(null);
       saveState();
       openModule('contacts');
