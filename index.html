@@ -416,12 +416,12 @@
       style="background-color: var(--bg-surface);">
       <!-- 彈窗標題列 -->
       <div class="flex items-center justify-between pb-4 border-b border-white/10">
-        <div class="flex items-center gap-3">
-          <span id="modal-module-icon" class="text-3xl">🛒</span>
-          <h3 id="modal-module-title" class="text-2xl font-black">模組名稱</h3>
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="modal-module-icon" class="text-3xl shrink-0">🛒</span>
+          <h3 id="modal-module-title" class="text-xl sm:text-2xl font-black truncate">模組名稱</h3>
         </div>
         <button onclick="closeModal('module-modal')"
-          class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-xl font-black flex items-center justify-center">
+          class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-xl font-black flex items-center justify-center shrink-0">
           ✕
         </button>
       </div>
@@ -1448,7 +1448,7 @@ ${event.tag || '家庭提醒'}`);
       openModule('expenses');
     }
 
-    // 4. 常用聯絡人模組（撥打、簡訊、一鍵導航、住處三種設定：打卡 / 住址 / 相片、地標備註與分享）
+    // 4. 常用聯絡人模組（手機版優化排版：單行不折行、消除重複按鈕、緊急號碼降噪、頂部新增入口、三種住處設定）
     const CONTACT_COLORS = [
       { label: '藍色', value: 'from-[#2563EB] to-[#3B82F6]' },
       { label: '粉紅', value: 'from-[#EC4899] to-[#F43F5E]' },
@@ -1486,11 +1486,10 @@ ${event.tag || '家庭提醒'}`);
       }
     }
 
-    function hasContactLocation(c) {
-      const hasCoords = c.lat !== null && c.lat !== undefined && c.lat !== '' && !Number.isNaN(Number(c.lat))
-        && c.lng !== null && c.lng !== undefined && c.lng !== '' && !Number.isNaN(Number(c.lng));
-      const hasAddr = Boolean(c.address && String(c.address).trim());
-      return hasCoords || hasAddr;
+    function isEmergencyHotline(c) {
+      const digits = String(c.phone || '').replace(/\D/g, '');
+      const role = String(c.role || '');
+      return ['110', '119', '112', '113', '165', '1999', '1922'].includes(digits) || role.includes('緊急救援');
     }
 
     function getContactNavUrl(c) {
@@ -1520,6 +1519,21 @@ ${event.tag || '家庭提醒'}`);
       return `${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     }
 
+    function scrollToNewContactForm() {
+      if (editingContactId !== null) {
+        editingContactId = null;
+        resetDraftContactLocation(null);
+        openModule('contacts');
+      }
+      const formBox = document.getElementById('contact-form-box');
+      if (formBox) {
+        formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => {
+          document.getElementById('new-contact-name')?.focus();
+        }, 280);
+      }
+    }
+
     function renderContactsModuleHTML() {
       const navApp = appState.navApp === 'google' ? 'google' : 'apple';
       const listHTML = appState.contacts.map(c => {
@@ -1530,79 +1544,102 @@ ${event.tag || '家庭提醒'}`);
         const encodedPhone = encodeURIComponent(phoneLink);
         const navUrl = getContactNavUrl(c);
         const hasLoc = Boolean(navUrl);
+        const emergency = isEmergencyHotline(c);
         const hasCoords = c.lat !== null && c.lat !== undefined && c.lat !== '' && !Number.isNaN(Number(c.lat));
         const methodBadge = c.locationMethod === 'checkin'
-          ? '📍 打卡定位'
+          ? '📍 打卡'
           : c.locationMethod === 'photo'
-            ? '📷 相片座標'
+            ? '📷 相片'
             : c.locationMethod === 'address'
-              ? '🏠 住址設定'
+              ? '🏠 住址'
               : '';
         const locationDisplay = String(c.address || '').trim()
-          || (hasCoords ? `GPS 座標：${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}` : '');
+          || (hasCoords ? `GPS：${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}` : '');
+
+        // 主操作列：緊急專線預設只顯示大顆「撥打」與「簡訊」（若手動設過住處仍可導航）
+        let primaryActionsHTML = '';
+        if (emergency && !hasLoc) {
+          primaryActionsHTML = `
+            <div class="grid grid-cols-2 gap-2.5">
+              <a href="tel:${encodedPhone}" aria-label="撥打${escapeHTML(c.name)}"
+                class="h-12 px-3 rounded-xl bg-white text-gray-950 font-black text-lg shadow active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <span>📞</span><span>立即撥打</span>
+              </a>
+              <a href="sms:${encodedPhone}" aria-label="傳簡訊給${escapeHTML(c.name)}"
+                class="h-12 px-3 rounded-xl bg-[#DBEAFE] text-blue-950 font-black text-lg shadow active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <span>💬</span><span>緊急簡訊</span>
+              </a>
+            </div>
+          `;
+        } else {
+          primaryActionsHTML = `
+            <div class="grid grid-cols-3 gap-2">
+              <a href="tel:${encodedPhone}" aria-label="撥打${escapeHTML(c.name)}"
+                class="h-12 px-2 rounded-xl bg-white text-gray-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                <span>📞</span><span>撥打</span>
+              </a>
+              <a href="sms:${encodedPhone}" aria-label="傳簡訊給${escapeHTML(c.name)}"
+                class="h-12 px-2 rounded-xl bg-[#DBEAFE] text-blue-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                <span>💬</span><span>簡訊</span>
+              </a>
+              ${hasLoc ? `
+                <a href="${navUrl}" target="_blank" rel="noopener noreferrer" aria-label="導航到${escapeHTML(c.name)}住處"
+                  class="h-12 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                  <span>🧭</span><span>導航</span>
+                </a>
+              ` : `
+                <button type="button" onclick="editContactItem(${Number(c.id)})"
+                  class="h-12 px-2 rounded-xl bg-black/20 border-2 border-dashed border-white/65 text-white font-black text-base active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                  <span>📍</span><span>設住處</span>
+                </button>
+              `}
+            </div>
+          `;
+        }
 
         return `
-          <div class="p-4 rounded-2xl bg-gradient-to-r ${color} text-white shadow-md space-y-3">
+          <div class="p-4 rounded-2xl bg-gradient-to-r ${color} text-white shadow-md space-y-2.5">
+            <!-- 頂部：分類徽章 + 姓名電話 + 右側住處相片縮圖 -->
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full">${escapeHTML(c.role || '親友聯絡')}</span>
-                  ${methodBadge ? `<span class="text-xs font-black bg-white/25 px-2.5 py-0.5 rounded-full">${methodBadge}${c.locationUpdatedAt ? ` · ${escapeHTML(c.locationUpdatedAt)}` : ''}</span>` : ''}
+                  <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">${escapeHTML(c.role || '親友聯絡')}</span>
+                  ${methodBadge ? `<span class="text-xs font-black bg-white/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">${methodBadge}${c.locationUpdatedAt ? ` · ${escapeHTML(c.locationUpdatedAt)}` : ''}</span>` : ''}
                 </div>
                 <h4 class="text-xl font-black mt-1 truncate">${escapeHTML(c.name)}</h4>
-                <p class="text-base font-bold opacity-95">${escapeHTML(c.phone)}</p>
+                <p class="text-lg font-bold tracking-wide opacity-95">${escapeHTML(c.phone)}</p>
               </div>
               ${c.photoThumb ? `
                 <button type="button" onclick="openContactPhotoPreview(${Number(c.id)})" aria-label="查看${escapeHTML(c.name)}住處相片"
-                  class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-white/70 shadow shrink-0 active:scale-95 transition">
+                  class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-white/80 shadow shrink-0 active:scale-95 transition">
                   <img src="${c.photoThumb}" alt="住處縮圖" class="w-full h-full object-cover" />
                 </button>
               ` : ''}
             </div>
 
+            <!-- 住處資訊：僅在已設定時精簡顯示，未設定時不佔用多餘高度 -->
             ${hasLoc ? `
-              <div class="p-2.5 rounded-xl bg-black/20 text-sm space-y-1">
+              <div class="px-3 py-2 rounded-xl bg-black/20 text-sm space-y-1">
                 <p class="font-bold leading-snug break-words">🏡 ${escapeHTML(locationDisplay)}</p>
-                ${c.landmarkNote ? `<p class="text-xs font-bold text-amber-200">💡 門牌/停車備註：${escapeHTML(c.landmarkNote)}</p>` : ''}
+                ${c.landmarkNote ? `<p class="text-xs font-bold text-amber-200">💡 備註：${escapeHTML(c.landmarkNote)}</p>` : ''}
               </div>
-            ` : `
-              <div class="px-3 py-2 rounded-xl bg-black/15 text-xs font-bold text-white/85 flex items-center justify-between gap-2">
-                <span>尚未設定住處（可按下方「編輯」打卡或設住址）</span>
-                <button type="button" onclick="editContactItem(${Number(c.id)})" class="underline shrink-0">去設定</button>
+            ` : ''}
+
+            <!-- 三大主要快捷按鈕 -->
+            ${primaryActionsHTML}
+
+            <!-- 次要操作列：放大點擊區方便長輩操作，無重複按鈕 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/20">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${hasLoc ? `
+                  <button type="button" onclick="shareContactLocation(${Number(c.id)})" class="px-3 py-1.5 rounded-xl bg-black/25 font-bold text-sm active:scale-95 whitespace-nowrap">📤 分享住處</button>
+                  <button type="button" onclick="createVisitScheduleFromContact(${Number(c.id)})" class="px-3 py-1.5 rounded-xl bg-black/25 font-bold text-sm active:scale-95 whitespace-nowrap">📅 建提醒</button>
+                ` : ''}
               </div>
-            `}
-
-            <!-- 三大主要快捷按鈕：撥打 / 簡訊 / 導航 -->
-            <div class="grid grid-cols-3 gap-2">
-              <a href="tel:${encodedPhone}" aria-label="撥打${escapeHTML(c.name)}"
-                class="py-2.5 px-2 rounded-xl bg-white text-gray-900 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1">
-                📞 <span>撥打</span>
-              </a>
-              <a href="sms:${encodedPhone}" aria-label="傳簡訊給${escapeHTML(c.name)}"
-                class="py-2.5 px-2 rounded-xl bg-[#DBEAFE] text-blue-900 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1">
-                💬 <span>簡訊</span>
-              </a>
-              ${hasLoc ? `
-                <a href="${navUrl}" target="_blank" rel="noopener noreferrer" aria-label="導航到${escapeHTML(c.name)}住處"
-                  class="py-2.5 px-2 rounded-xl bg-[#FEF08A] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1">
-                  🧭 <span>導航</span>
-                </a>
-              ` : `
-                <button type="button" onclick="editContactItem(${Number(c.id)})"
-                  class="py-2.5 px-2 rounded-xl bg-black/25 text-white/80 font-bold text-sm active:scale-95 transition flex items-center justify-center gap-1">
-                  🧭 <span>設住處</span>
-                </button>
-              `}
-            </div>
-
-            <!-- 次要操作：分享住處、加入行程、編輯、刪除 -->
-            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/20">
-              ${hasLoc ? `
-                <button type="button" onclick="shareContactLocation(${Number(c.id)})" class="px-2.5 py-1.5 rounded-lg bg-black/20 font-bold text-xs active:scale-95">📤 分享住處</button>
-                <button type="button" onclick="createVisitScheduleFromContact(${Number(c.id)})" class="px-2.5 py-1.5 rounded-lg bg-black/20 font-bold text-xs active:scale-95">📅 建拜訪提醒</button>
-              ` : ''}
-              <button type="button" onclick="editContactItem(${Number(c.id)})" class="px-3 py-1.5 rounded-lg bg-black/20 font-bold text-sm active:scale-95">編輯</button>
-              <button type="button" onclick="deleteContactItem(${Number(c.id)})" class="px-3 py-1.5 rounded-lg bg-red-950/35 font-bold text-sm active:scale-95">刪除</button>
+              <div class="flex items-center gap-2 ml-auto">
+                <button type="button" onclick="editContactItem(${Number(c.id)})" class="px-3.5 py-1.5 rounded-xl bg-black/25 font-bold text-sm active:scale-95 whitespace-nowrap">編輯</button>
+                <button type="button" onclick="deleteContactItem(${Number(c.id)})" class="px-3.5 py-1.5 rounded-xl bg-red-950/40 font-bold text-sm active:scale-95 whitespace-nowrap">刪除</button>
+              </div>
             </div>
           </div>
         `;
@@ -1624,19 +1661,26 @@ ${event.tag || '家庭提醒'}`);
         : '尚未綁定 GPS 座標（可直接輸入下方住址，或用打卡／相片自動帶入）';
 
       return `
-        <!-- 導航預設地圖切換列 -->
-        <div class="p-3 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-2">
-          <span class="text-sm font-black">🧭 導航預設地圖：</span>
-          <div class="flex gap-1.5">
-            <button type="button" onclick="setContactNavApp('apple')"
-              class="px-3 py-1.5 rounded-xl text-sm font-black transition ${navApp === 'apple' ? 'bg-white text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
-              Apple 地圖
-            </button>
-            <button type="button" onclick="setContactNavApp('google')"
-              class="px-3 py-1.5 rounded-xl text-sm font-black transition ${navApp === 'google' ? 'bg-[#38BDF8] text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
-              Google 地圖
-            </button>
+        <!-- 頂部工具列：單行不折行預設地圖切換 + 快速新增按鈕 -->
+        <div class="space-y-2.5">
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-2">
+            <span class="text-sm sm:text-base font-black whitespace-nowrap shrink-0">🧭 預設地圖</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="setContactNavApp('apple')"
+                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${navApp === 'apple' ? 'bg-white text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
+                Apple地圖
+              </button>
+              <button type="button" onclick="setContactNavApp('google')"
+                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${navApp === 'google' ? 'bg-[#38BDF8] text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
+                Google地圖
+              </button>
+            </div>
           </div>
+
+          <button type="button" onclick="scrollToNewContactForm()"
+            class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#EC4899] to-[#F43F5E] text-white font-black text-lg shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2 whitespace-nowrap">
+            <span>＋</span><span>新增聯絡人 / 設定住處</span>
+          </button>
         </div>
 
         <div class="space-y-3">
@@ -1663,9 +1707,9 @@ ${event.tag || '家庭提醒'}`);
           <!-- 住處設定區塊（三種方式：1.打卡 2.住址 3.相片） -->
           <div class="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-400/35 space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-base font-black text-purple-200">🏡 住處位置設定（三選一或併用）</span>
+              <span class="text-base font-black text-purple-200">🏡 住處位置設定</span>
               ${(hasDraftCoords || draftContactLocation.photoThumb) ? `
-                <button type="button" onclick="clearDraftContactLocation()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-red-500/25 text-red-200">
+                <button type="button" onclick="clearDraftContactLocation()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-red-500/25 text-red-200 whitespace-nowrap">
                   清除定位/相片
                 </button>
               ` : ''}
@@ -1674,11 +1718,11 @@ ${event.tag || '家庭提醒'}`);
             <!-- 方式一：打卡設定 & 方式三：相片設定按鈕 -->
             <div class="grid grid-cols-2 gap-2">
               <button type="button" onclick="checkInContactLocation()"
-                class="py-3 px-3 rounded-xl bg-[#10B981] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1.5">
-                📍 <span>現場打卡設定</span>
+                class="py-3 px-2.5 rounded-xl bg-[#10B981] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
+                <span>📍</span><span>現場打卡</span>
               </button>
-              <label class="py-3 px-3 rounded-xl bg-[#3B82F6] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer text-center">
-                📷 <span>選相片設地址</span>
+              <label class="py-3 px-2.5 rounded-xl bg-[#3B82F6] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
+                <span>📷</span><span>選相片定位</span>
                 <input id="new-contact-photo-input" type="file" accept="image/*" onchange="handleContactPhotoSelect(event)" class="hidden" />
               </label>
             </div>
@@ -1710,7 +1754,7 @@ ${event.tag || '家庭提醒'}`);
             <button type="button" onclick="addContactItem()" class="flex-1 px-4 py-3.5 rounded-xl bg-[#EC4899] text-white font-black text-lg active:scale-[0.98]">
               ${editingContact ? '儲存聯絡人與住處' : '加入聯絡人'}
             </button>
-            ${editingContact ? '<button type="button" onclick="cancelEditContact()" class="px-4 py-3.5 rounded-xl bg-white/15 font-bold">取消</button>' : ''}
+            ${editingContact ? '<button type="button" onclick="cancelEditContact()" class="px-4 py-3.5 rounded-xl bg-white/15 font-bold whitespace-nowrap">取消</button>' : ''}
           </div>
           <p class="text-xs opacity-75 leading-relaxed">
             提示：iPhone 相簿原圖通常包含拍攝地點 GPS；若相片經 LINE 傳送被清除座標，仍會保留門牌外觀縮圖供抵達時辨認。
@@ -1806,7 +1850,6 @@ ${event.tag || '家庭提醒'}`);
           showToast('已儲存住處外觀相片（此相片無 GPS，請補充下方住址）');
         }
 
-        // 重新渲染表單預覽區（保留已輸入的姓名/電話/住址）
         refreshContactFormPreviewOnly();
       } catch (err) {
         console.error('解析相片失敗:', err);
@@ -1830,6 +1873,9 @@ ${event.tag || '家庭提醒'}`);
       if (document.getElementById('new-contact-color') && colorVal) document.getElementById('new-contact-color').value = colorVal;
       if (document.getElementById('new-contact-address')) document.getElementById('new-contact-address').value = addrVal;
       if (document.getElementById('new-contact-landmark')) document.getElementById('new-contact-landmark').value = landmarkVal;
+
+      const formBox = document.getElementById('contact-form-box');
+      if (formBox) formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function clearDraftContactLocation() {
