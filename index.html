@@ -359,7 +359,7 @@
     <section id="active-plugins-section" class="space-y-4 hidden">
       <div class="flex items-center justify-between px-1 pt-2">
         <h2 class="text-xl font-black tracking-wide flex items-center gap-2">
-          <span class="text-2xl">✨</span> 已啟用擴充模組
+          <span class="text-2xl">✨</span> 已啟用家庭功能
         </h2>
         <button onclick="openModal('extensions-modal')" class="text-sm font-bold text-[#F472B6] underline">
           管理模組
@@ -440,9 +440,9 @@
       <div class="flex items-center justify-between pb-4 border-b border-white/10">
         <div>
           <h3 class="text-2xl font-black flex items-center gap-2">
-            <span>🧩</span> 未來擴充中心 & 架構管理
+            <span>🧩</span> 功能管理
           </h3>
-          <p class="text-sm mt-1" style="color: var(--text-muted);">隨時開啟新家庭功能，或備份您的本機資料</p>
+          <p class="text-sm mt-1" style="color: var(--text-muted);">開啟家庭功能、管理已啟用項目，資料會保留在這台裝置</p>
         </div>
         <button onclick="closeModal('extensions-modal')"
           class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
@@ -459,7 +459,7 @@
         <!-- 資料持久化與備份區（防止 iPhone 清除瀏覽器快取遺失資料） -->
         <div class="mt-6 p-4 rounded-2xl border border-white/15 bg-white/5 space-y-3">
           <h4 class="text-lg font-black flex items-center gap-2">
-            <span>💾</span> 家庭資料備份與還原
+            <span>💾</span> 資料備份與還原
           </h4>
           <p class="text-sm leading-relaxed" style="color: var(--text-muted);">
             所有紀錄均安全儲存在您的手機本地端。您可隨時匯出備份碼保存到「iPhone 備忘錄」或 LINE 群組中。
@@ -623,42 +623,69 @@
         { id: 3, name: '慈濟家庭醫師診所', role: '常去診所', phone: '0223456789', color: 'from-[#10B981] to-[#059669]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
         { id: 4, name: '119 緊急救護', role: '緊急救援', phone: '119', color: 'from-[#FF3B30] to-[#DC2626]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' }
       ],
-      // 未來可擴充模組定義與開關狀態
+      // 家庭功能開關與各功能專屬資料
       plugins: {
         medication: {
           enabled: false,
           title: '長輩與孩童用藥提醒',
           icon: '💊',
           color: 'from-[#06B6D4] to-[#0284C7]',
-          desc: '記錄每日早晚保健品、血壓量測與處方藥時間',
-          items: ['早餐後：綜合維他命 + 魚油', '睡前：降血壓藥 1 顆']
+          desc: '由家人記錄藥品、服用時間與每日服用狀態',
+          medications: []
         },
         utilities: {
           enabled: false,
-          title: '水電瓦斯與社區管理費',
+          title: '家庭帳單與繳費',
           icon: '⚡',
           color: 'from-[#EAB308] to-[#D97706]',
-          desc: '追蹤每月電費度數、瓦斯費與大樓管理費繳納狀態',
-          items: ['11月電費：NT$ 1,420（已自動扣繳）', '大樓管理費：NT$ 2,500（待繳）']
+          desc: '追蹤金額、到期日、繳費狀態與週期帳單',
+          bills: []
         },
         travel: {
           enabled: false,
           title: '家族旅遊與行李打包清單',
           icon: '🧳',
           color: 'from-[#8B5CF6] to-[#6D28D9]',
-          desc: '出遊必帶證件、充電器、常備藥品分工檢查表',
-          items: ['健保卡與身分證', '行動電源與 Type-C 充電線', '兒童防蚊液與退燒藥']
+          desc: '建立旅程、分配行李項目並勾選打包進度',
+          trips: []
         },
         mealplan: {
           enabled: false,
           title: '今日晚餐菜單與食譜靈感',
           icon: '🍲',
           color: 'from-[#F43F5E] to-[#E11D48]',
-          desc: '解決「今晚吃什麼」的煩惱，自動連動採買清單',
-          items: ['主菜：馬鈴薯燉肉', '配菜：蒜炒高麗菜', '湯品：玉米排骨湯']
+          desc: '安排每日菜單，食材可直接加入採買清單',
+          meals: []
         }
       }
     };
+
+    const LEGACY_PLUGIN_EXAMPLES = {
+      medication: ['早餐後：綜合維他命 + 魚油', '睡前：降血壓藥 1 顆'],
+      utilities: ['11月電費：NT$ 1,420（已自動扣繳）', '大樓管理費：NT$ 2,500（待繳）'],
+      travel: ['健保卡與身分證', '行動電源與 Type-C 充電線', '兒童防蚊液與退燒藥'],
+      mealplan: ['主菜：馬鈴薯燉肉', '配菜：蒜炒高麗菜', '湯品：玉米排骨湯']
+    };
+
+    function normalizePlugins(savedPlugins = {}) {
+      const plugins = { ...DEFAULT_STATE.plugins, ...(savedPlugins || {}) };
+      Object.keys(DEFAULT_STATE.plugins).forEach(key => {
+        const defaults = DEFAULT_STATE.plugins[key];
+        const existing = (savedPlugins || {})[key] || {};
+        const oldItems = Array.isArray(existing.items) ? existing.items : [];
+        const knownExamples = LEGACY_PLUGIN_EXAMPLES[key] || [];
+        const legacyNotes = Array.isArray(existing.legacyNotes)
+          ? existing.legacyNotes
+          : oldItems.filter(item => !knownExamples.includes(item));
+        plugins[key] = { ...defaults, ...existing, legacyNotes };
+        delete plugins[key].items;
+        if (key === 'medication' && !Array.isArray(plugins[key].medications)) plugins[key].medications = [];
+        if (key === 'utilities' && !Array.isArray(plugins[key].bills)) plugins[key].bills = [];
+        if (key === 'travel' && !Array.isArray(plugins[key].trips)) plugins[key].trips = [];
+        if (key === 'mealplan' && !Array.isArray(plugins[key].meals)) plugins[key].meals = [];
+      });
+      return plugins;
+    }
 
     let appState = loadState();
 
@@ -671,10 +698,7 @@
         return {
           ...DEFAULT_STATE,
           ...parsed,
-          plugins: {
-            ...DEFAULT_STATE.plugins,
-            ...(parsed.plugins || {})
-          }
+          plugins: normalizePlugins(parsed.plugins || {})
         };
       } catch (e) {
         console.error('讀取狀態失敗，使用預設值:', e);
@@ -1358,6 +1382,33 @@ ${event.tag || '家庭提醒'}`);
           changed = true;
         } catch (error) {
           console.error('顯示家庭提醒失敗:', error);
+        }
+      }
+      const medications = appState.plugins.medication?.enabled
+        ? (appState.plugins.medication.medications || [])
+        : [];
+      const today = localDateKey();
+      for (const medication of medications) {
+        if (!medication.time || medicationTakenToday(medication) || medication.notifiedDate === today) continue;
+        const doseAt = new Date(`${today}T${medication.time}`);
+        if (Number.isNaN(doseAt.getTime())) continue;
+        const remindAt = doseAt.getTime() - Number(medication.reminderMinutes || 0) * 60000;
+        if (now < remindAt || now > doseAt.getTime() + 60000) continue;
+        try {
+          const title = `用藥提醒：${medication.name}`;
+          const details = `${medication.member || '家庭成員'} · ${medication.dose || '請依原醫囑'} · ${medication.time}`;
+          await scheduleServiceWorker.showNotification(title, {
+            body: details,
+            icon: './icon.svg',
+            badge: './icon.svg',
+            tag: `family-medication-${medication.id}-${today}`,
+            data: { url: location.href }
+          });
+          showPersistentScheduleReminder(title, details);
+          medication.notifiedDate = today;
+          changed = true;
+        } catch (error) {
+          console.error('顯示用藥提醒失敗:', error);
         }
       }
       if (changed) saveState();
@@ -2085,28 +2136,36 @@ ${event.tag || '家庭提醒'}`);
      * 未來擴充模組中心 (Plugin Architecture)
      * ============================================================================
      */
+    // 功能中心：功能開關只控制首頁是否顯示，停用時保留該功能的所有資料。
+    let openPluginFormKey = '';
+    let editingPluginEntry = null;
+
     function renderPluginToggles() {
       const container = document.getElementById('plugin-toggles-list');
-      const keys = Object.keys(appState.plugins);
-
-      container.innerHTML = keys.map(key => {
-        const p = appState.plugins[key];
-        return `
-          <div class="p-4 rounded-2xl border border-white/15 bg-white/5 flex items-center justify-between gap-3">
-            <div class="flex items-start gap-3 min-w-0">
-              <span class="text-3xl shrink-0">${p.icon}</span>
-              <div class="min-w-0">
-                <h4 class="text-lg font-black truncate">${p.title}</h4>
-                <p class="text-sm leading-snug mt-0.5" style="color: var(--text-muted);">${p.desc}</p>
+      const entries = Object.entries(appState.plugins);
+      const active = entries.filter(([, plugin]) => plugin.enabled);
+      const available = entries.filter(([, plugin]) => !plugin.enabled);
+      const renderGroup = (title, list, emptyText) => `
+        <section class="space-y-3">
+          <h4 class="text-lg font-black">${title} <span class="text-sm opacity-70">${list.length}</span></h4>
+          ${list.length ? list.map(([key, p]) => `
+            <div class="p-4 rounded-2xl border border-white/15 bg-white/5 flex items-center justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0">
+                <span class="text-3xl shrink-0">${escapeHTML(p.icon || '✨')}</span>
+                <div class="min-w-0">
+                  <h5 class="text-lg font-black">${escapeHTML(p.title || key)}</h5>
+                  <p class="text-base leading-snug mt-1" style="color: var(--text-muted);">${escapeHTML(p.desc || '')}</p>
+                  <p class="text-sm mt-1 font-bold ${p.enabled ? 'text-emerald-300' : 'text-amber-200'}">${p.enabled ? '已啟用：可在首頁管理資料' : '尚未啟用'}</p>
+                </div>
               </div>
-            </div>
-            <button onclick="togglePlugin('${key}')"
-              class="px-4 py-2.5 rounded-2xl font-black text-sm shrink-0 transition active:scale-95 ${p.enabled ? 'bg-[#10B981] text-white shadow-md' : 'bg-white/15 text-gray-300'}">
-              ${p.enabled ? '已啟用 ✓' : '開啟'}
-            </button>
-          </div>
-        `;
-      }).join('');
+              <button onclick="togglePlugin('${key}')" class="px-4 py-3 rounded-2xl font-black text-base shrink-0 transition active:scale-95 ${p.enabled ? 'bg-slate-700 text-white' : 'bg-emerald-600 text-white shadow-md'}">
+                ${p.enabled ? '停用' : '啟用'}
+              </button>
+            </div>`).join('') : `<p class="text-base opacity-70">${emptyText}</p>`}
+        </section>`;
+
+      container.innerHTML = renderGroup('已啟用功能', active, '目前沒有啟用的擴充功能。')
+        + renderGroup('可開啟功能', available, '所有功能都已啟用。');
     }
 
     function togglePlugin(key) {
@@ -2115,58 +2174,384 @@ ${event.tag || '家庭提醒'}`);
       saveState();
       renderPluginToggles();
       const p = appState.plugins[key];
-      showToast(p.enabled ? `✨ 已啟用「${p.title}」` : `已停用「${p.title}」`);
+      showToast(p.enabled ? `已啟用「${p.title}」` : `已停用「${p.title}」，資料仍會保留`);
     }
 
     function renderActivePlugins() {
       const section = document.getElementById('active-plugins-section');
       const container = document.getElementById('active-plugins-container');
-      const activeKeys = Object.keys(appState.plugins).filter(k => appState.plugins[k].enabled);
-
-      if (activeKeys.length === 0) {
+      const activeKeys = Object.keys(appState.plugins).filter(key => appState.plugins[key].enabled);
+      if (!activeKeys.length) {
         section.classList.add('hidden');
+        container.innerHTML = '';
         return;
       }
-
       section.classList.remove('hidden');
-      container.innerHTML = activeKeys.map(key => {
-        const p = appState.plugins[key];
-        const itemsList = p.items.map(it => `<li class="text-base font-bold text-white/95">• ${escapeHTML(it)}</li>`).join('');
-        return `
-          <div class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r ${p.color} text-white shadow-lg space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xl font-black flex items-center gap-2">
-                <span>${p.icon}</span> ${p.title}
-              </h3>
-              <button onclick="addPluginItemPrompt('${key}')" class="px-3 py-1 rounded-xl bg-white/25 text-sm font-black">
-                + 新增
-              </button>
-            </div>
-            <ul class="space-y-1 pt-1">
-              ${itemsList}
-            </ul>
-          </div>
-        `;
-      }).join('');
+      container.innerHTML = activeKeys.map(key => renderPluginCard(key, appState.plugins[key])).join('');
     }
 
-    function addPluginItemPrompt(key) {
-      const p = appState.plugins[key];
-      const inputEl = document.getElementById('butler-input');
-      inputEl.focus();
-      mascotSpeak(`請在下方輸入要新增到「${p.title}」的內容，或直接用說的！`);
-      const originalHandler = window.handleCommandSubmit;
-      window.handleCommandSubmit = function() {
-        const val = inputEl.value.trim();
-        if (val) {
-          p.items.unshift(val);
-          inputEl.value = '';
-          saveState();
-          mascotSpeak(`已幫您新增到「${p.title}」：${val}`);
-          showToast(`已新增至 ${p.title}`);
+    function renderPluginCard(key, plugin) {
+      const collection = key === 'utilities' ? (plugin.bills || [])
+        : key === 'mealplan' ? (plugin.meals || [])
+          : key === 'travel' ? (plugin.trips || [])
+            : (plugin.medications || []);
+      const countLabel = key === 'utilities' ? `未繳 ${collection.filter(item => !item.paid).length} 筆`
+        : key === 'mealplan' ? `已安排 ${collection.length} 餐`
+          : key === 'travel' ? `${collection.length} 趟旅程`
+            : `${collection.length} 種用藥`;
+      return `
+        <article class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r ${plugin.color} text-white shadow-lg space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-xl font-black flex items-center gap-2"><span>${escapeHTML(plugin.icon || '✨')}</span>${escapeHTML(plugin.title || key)}</h3>
+              <p class="text-sm font-bold text-white/90 mt-1">${countLabel} · ${escapeHTML(plugin.desc || '')}</p>
+            </div>
+            <button onclick="togglePluginForm('${key}')" class="px-4 py-3 rounded-xl bg-white/25 text-base font-black shrink-0">${openPluginFormKey === key ? '收起' : '+ 新增'}</button>
+          </div>
+          ${renderPluginFeature(key, plugin)}
+          ${renderLegacyPluginNotes(key, plugin)}
+        </article>`;
+    }
+
+    function renderLegacyPluginNotes(key, plugin) {
+      const notes = Array.isArray(plugin.legacyNotes) ? plugin.legacyNotes : [];
+      if (!notes.length) return '';
+      return `<details class="rounded-2xl bg-black/15 p-3"><summary class="cursor-pointer font-bold text-sm">舊版備註 ${notes.length} 項（保留供查看）</summary><ul class="space-y-2 mt-3">${notes.map((note, index) => `<li class="flex items-start justify-between gap-2 text-sm"><span>${escapeHTML(note)}</span><button onclick="deleteLegacyPluginNote('${key}',${index})" class="px-2 py-1 rounded-lg bg-black/25 font-bold shrink-0">移除</button></li>`).join('')}</ul></details>`;
+    }
+
+    function renderPluginFeature(key, plugin) {
+      if (key === 'utilities') return renderBillsFeature(plugin);
+      if (key === 'mealplan') return renderMealFeature(plugin);
+      if (key === 'travel') return renderTravelFeature(plugin);
+      if (key === 'medication') return renderMedicationFeature(plugin);
+      return '<p class="text-base">此功能尚未提供管理畫面。</p>';
+    }
+
+    function pluginFormIsOpen(key) {
+      return openPluginFormKey === key;
+    }
+
+    function pluginEntryBeingEdited(key) {
+      if (!editingPluginEntry || editingPluginEntry.key !== key) return null;
+      const plugin = appState.plugins[key];
+      const list = key === 'utilities' ? plugin.bills : key === 'mealplan' ? plugin.meals : key === 'travel' ? plugin.trips : plugin.medications;
+      return list.find(item => Number(item.id) === Number(editingPluginEntry.id)) || null;
+    }
+
+    function renderBillsFeature(plugin) {
+      const bills = [...(plugin.bills || [])].sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+      const list = bills.length ? bills.map(bill => {
+        const due = bill.dueDate ? formatPluginDate(bill.dueDate) : '尚未設定到期日';
+        const status = bill.paid ? '已繳清' : bill.dueDate && bill.dueDate < localDateKey() ? '已逾期' : '待繳';
+        const history = Array.isArray(bill.history) ? bill.history : [];
+        const historyHTML = history.length ? `<details class="text-sm"><summary class="cursor-pointer font-bold">繳費紀錄 ${history.length} 筆</summary><ul class="mt-2 space-y-1">${history.map(record => `<li>到期日 ${formatPluginDate(record.dueDate || '')} · 已繳 ${record.paidAt ? formatPluginDate(record.paidAt.slice(0, 10)) : ''}${record.amount ? ` · NT$ ${Number(record.amount).toLocaleString('zh-TW')}` : ''}</li>`).join('')}</ul></details>` : '';
+        return `<div class="rounded-2xl bg-black/15 p-3 space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-lg font-black break-words">${escapeHTML(bill.title)}</p><p class="text-base font-bold">${bill.amount ? `NT$ ${Number(bill.amount).toLocaleString('zh-TW')}` : '未填金額'} · ${due}</p><p class="text-base font-black ${status === '已逾期' ? 'text-red-100' : 'text-white'}">${status}${bill.repeat && bill.repeat !== 'none' ? ` · ${bill.repeat === 'monthly' ? '每月' : '每年'}` : ''}</p></div></div>${historyHTML}<div class="flex flex-wrap justify-end gap-2">${!bill.paid ? `<button onclick="addBillReminder(${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-sky-700 font-bold text-sm">加入提醒</button>` : ''}<button onclick="editPluginEntry('utilities',${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="toggleBillPaid(${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-emerald-700 font-bold text-sm">${bill.paid ? '取消繳清' : '標記已繳'}</button><button onclick="deletePluginEntry('utilities',${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除</button></div></div>`;
+      }).join('') : '<p class="text-base text-white/90">還沒有帳單，新增第一筆即可追蹤到期日。</p>';
+      const edit = pluginEntryBeingEdited('utilities');
+      const form = pluginFormIsOpen('utilities') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><h4 class="font-black">${edit ? '修改帳單' : '新增帳單'}</h4><input id="plugin-bill-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="帳單名稱（如：電費）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="grid grid-cols-2 gap-2"><input id="plugin-bill-amount" type="number" min="0" inputmode="numeric" value="${edit?.amount ?? ''}" placeholder="金額 NT$" class="min-w-0 w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-bill-due" type="date" value="${escapeHTML(edit?.dueDate || '')}" class="min-w-0 w-full px-2 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm"/></div><select id="plugin-bill-repeat" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"><option value="none" ${!edit?.repeat || edit.repeat === 'none' ? 'selected' : ''}>不重複</option><option value="monthly" ${edit?.repeat === 'monthly' ? 'selected' : ''}>每月重複</option><option value="yearly" ${edit?.repeat === 'yearly' ? 'selected' : ''}>每年重複</option></select><div class="flex gap-2"><button onclick="savePluginEntry('utilities')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增帳單'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
+      return `${form}<div class="space-y-2">${list}</div>`;
+    }
+
+    function renderMealFeature(plugin) {
+      const meals = [...(plugin.meals || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const list = meals.length ? meals.map(meal => `<div class="rounded-2xl bg-black/15 p-3 space-y-2"><div><p class="text-base font-bold">${meal.date ? formatPluginDate(meal.date) : '未設定日期'}</p><p class="text-lg font-black">${escapeHTML(meal.title)}</p>${meal.ingredients ? `<p class="text-sm text-white/90">食材：${escapeHTML(meal.ingredients)}</p>` : ''}${meal.done ? '<p class="text-sm font-bold text-emerald-100">已完成</p>' : ''}</div><div class="flex flex-wrap justify-end gap-2"><button onclick="addMealIngredientsToShopping(${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-emerald-700 font-bold text-sm">加入採買</button><button onclick="editPluginEntry('mealplan',${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="toggleMealDone(${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-sky-700 font-bold text-sm">${meal.done ? '取消完成' : '完成'}</button><button onclick="deletePluginEntry('mealplan',${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除</button></div></div>`).join('') : '<p class="text-base text-white/90">還沒有菜單，可以先安排今天或未來幾天的餐點。</p>';
+      const edit = pluginEntryBeingEdited('mealplan');
+      const form = pluginFormIsOpen('mealplan') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><h4 class="font-black">${edit ? '修改菜單' : '新增菜單'}</h4><input id="plugin-meal-date" type="date" value="${escapeHTML(edit?.date || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-meal-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="餐點名稱（如：番茄炒蛋）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><textarea id="plugin-meal-ingredients" rows="2" placeholder="食材，以逗號分開（如：番茄、雞蛋）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base">${escapeHTML(edit?.ingredients || '')}</textarea><div class="flex gap-2"><button onclick="savePluginEntry('mealplan')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增菜單'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
+      return `${form}<div class="space-y-2">${list}</div>`;
+    }
+
+    function renderTravelFeature(plugin) {
+      const trips = [...(plugin.trips || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const list = trips.length ? trips.map(trip => {
+        const items = Array.isArray(trip.items) ? trip.items : [];
+        const familyOptions = ['全家', ...(appState.contacts || []).filter(contact => !isEmergencyHotline(contact)).map(contact => contact.name)];
+        return `<div class="rounded-2xl bg-black/15 p-3 space-y-3"><div class="flex items-start justify-between gap-2"><div><p class="text-lg font-black">${escapeHTML(trip.title)}</p><p class="text-base font-bold">${trip.date ? `出發：${formatPluginDate(trip.date)}` : '日期待安排'} · 已打包 ${items.filter(item => item.done).length}/${items.length}</p></div><div class="flex flex-wrap justify-end gap-1"><button onclick="cloneTravelTrip(${Number(trip.id)})" class="px-2.5 py-2 rounded-xl bg-violet-700 font-bold text-sm">複製清單</button><button onclick="editPluginEntry('travel',${Number(trip.id)})" class="px-2.5 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="deletePluginEntry('travel',${Number(trip.id)})" class="px-2.5 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除旅程</button></div></div><div class="grid grid-cols-[1fr_auto] gap-2"><input id="trip-item-${Number(trip.id)}" type="text" placeholder="新增打包物品" class="min-w-0 px-3 py-2.5 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><button onclick="addTripItem(${Number(trip.id)})" class="px-3 py-2 rounded-xl bg-violet-700 font-bold">加入</button><select id="trip-assignee-${Number(trip.id)}" aria-label="負責家人" class="col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-950 text-white border border-white/30 text-base">${familyOptions.map(name => `<option value="${escapeHTML(name === '全家' ? '' : name)}">${escapeHTML(name)}</option>`).join('')}</select></div>${items.length ? `<ul class="space-y-2">${items.map(item => `<li class="flex items-center gap-2 rounded-xl bg-white/10 p-2"><button onclick="toggleTripItem(${Number(trip.id)},${Number(item.id)})" aria-label="${item.done ? '取消打包' : '標記已打包'}" class="w-8 h-8 rounded-lg border-2 border-white flex items-center justify-center font-black ${item.done ? 'bg-emerald-500' : ''}">${item.done ? '✓' : ''}</button><span class="flex-1 min-w-0 text-base font-bold ${item.done ? 'line-through opacity-70' : ''}">${escapeHTML(item.text)}<span class="block text-sm font-normal">負責：${escapeHTML(item.assignee || '全家')}</span></span><button onclick="editTripItem(${Number(trip.id)},${Number(item.id)})" class="px-2 py-1 rounded-lg bg-white/15 font-bold text-sm">改名</button><button onclick="editTripItemAssignment(${Number(trip.id)},${Number(item.id)})" class="px-2 py-1 rounded-lg bg-white/15 font-bold text-sm">改負責人</button><button onclick="deleteTripItem(${Number(trip.id)},${Number(item.id)})" class="px-2 py-1 rounded-lg bg-red-800 font-bold text-sm">刪除</button></li>`).join('')}</ul>` : '<p class="text-base">尚未加入打包項目。</p>'}</div>`;
+      }).join('') : '<p class="text-base text-white/90">還沒有旅程，新增旅程後就能建立專屬打包清單。</p>';
+      const edit = pluginEntryBeingEdited('travel');
+      const form = pluginFormIsOpen('travel') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><h4 class="font-black">${edit ? '修改旅程' : '新增旅程'}</h4><input id="plugin-trip-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="旅程名稱（如：台南週末旅行）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-trip-date" type="date" value="${escapeHTML(edit?.date || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="flex gap-2"><button onclick="savePluginEntry('travel')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '建立旅程'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
+      return `${form}<div class="space-y-3">${list}</div>`;
+    }
+
+    function renderMedicationFeature(plugin) {
+      const meds = [...(plugin.medications || [])].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+      const list = meds.length ? meds.map(med => {
+        const taken = medicationTakenToday(med);
+        const logs = (med.logs || []).slice(0, 10);
+        const history = logs.length ? `<details class="text-sm"><summary class="cursor-pointer font-bold">近期服用紀錄 ${logs.length} 筆</summary><ul class="mt-2 space-y-1">${logs.map(log => `<li>${formatPluginDate(log.date)} ${log.takenAt ? new Date(log.takenAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''} 已記錄</li>`).join('')}</ul></details>` : '';
+        return `<div class="rounded-2xl bg-black/15 p-3 space-y-2"><div><p class="text-lg font-black">${escapeHTML(med.name)}</p><p class="text-base font-bold">${escapeHTML(med.member || '家庭成員')} · ${escapeHTML(med.dose || '份量未填')} · ${escapeHTML(med.time || '時間未填')}</p><p class="text-sm font-bold ${taken ? 'text-emerald-100' : 'text-amber-100'}">${taken ? '今日已記錄服用' : '今日尚未記錄'}</p></div>${history}<div class="flex flex-wrap justify-end gap-2"><button onclick="toggleMedicationTaken(${Number(med.id)})" class="px-3 py-2 rounded-xl ${taken ? 'bg-slate-700' : 'bg-emerald-700'} font-bold text-sm">${taken ? '取消今日紀錄' : '記錄已服用'}</button><button onclick="editPluginEntry('medication',${Number(med.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="deletePluginEntry('medication',${Number(med.id)})" class="px-3 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除</button></div></div>`;
+      }).join('') : '<p class="text-base text-white/90">尚未加入用藥資料。請依照醫療專業人員提供的內容自行填寫。</p>';
+      const edit = pluginEntryBeingEdited('medication');
+      const reminder = edit && edit.reminderMinutes !== undefined ? Number(edit.reminderMinutes) : 0;
+      const form = pluginFormIsOpen('medication') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><p class="text-sm font-bold">請依藥袋或醫療專業人員指示輸入，家庭管家不會提供用藥建議。</p><h4 class="font-black">${edit ? '修改用藥資料' : '新增用藥資料'}</h4><input id="plugin-med-name" type="text" value="${escapeHTML(edit?.name || '')}" placeholder="藥品名稱" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="grid grid-cols-2 gap-2"><input id="plugin-med-member" type="text" value="${escapeHTML(edit?.member || '')}" placeholder="使用家人" class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-med-dose" type="text" value="${escapeHTML(edit?.dose || '')}" placeholder="份量（自行填寫）" class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/></div><label class="block text-sm font-bold">提醒時間</label><input id="plugin-med-time" type="time" value="${escapeHTML(edit?.time || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><select id="plugin-med-reminder" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"><option value="0" ${reminder === 0 ? 'selected' : ''}>準時提醒</option><option value="5" ${reminder === 5 ? 'selected' : ''}>提前 5 分鐘</option><option value="10" ${reminder === 10 ? 'selected' : ''}>提前 10 分鐘</option><option value="30" ${reminder === 30 ? 'selected' : ''}>提前 30 分鐘</option></select><div class="flex gap-2"><button onclick="savePluginEntry('medication')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增用藥資料'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
+      return `${form}<div class="space-y-2">${list}</div><p class="text-xs font-bold text-white/80">提醒仰賴家庭管家在前景開啟，不能取代醫療指示或 iPhone 背景推播。</p>`;
+    }
+
+    function togglePluginForm(key) {
+      if (openPluginFormKey === key && !editingPluginEntry) openPluginFormKey = '';
+      else openPluginFormKey = key;
+      editingPluginEntry = null;
+      renderActivePlugins();
+      if (openPluginFormKey) document.querySelector(`#active-plugins-container input`)?.focus();
+    }
+
+    function editPluginEntry(key, id) {
+      editingPluginEntry = { key, id };
+      openPluginFormKey = key;
+      renderActivePlugins();
+    }
+
+    function cancelPluginForm() {
+      editingPluginEntry = null;
+      openPluginFormKey = '';
+      renderActivePlugins();
+    }
+
+    function savePluginEntry(key) {
+      const plugin = appState.plugins[key];
+      if (!plugin) return;
+      const edit = pluginEntryBeingEdited(key);
+      let list, value;
+      if (key === 'utilities') {
+        list = plugin.bills;
+        value = {
+          title: document.getElementById('plugin-bill-title').value.trim(),
+          amount: Number(document.getElementById('plugin-bill-amount').value || 0),
+          dueDate: document.getElementById('plugin-bill-due').value,
+          repeat: document.getElementById('plugin-bill-repeat').value
+        };
+        if (!value.title || !value.dueDate) { showToast('請填寫帳單名稱和到期日'); return; }
+        if (value.amount < 0 || !Number.isFinite(value.amount)) { showToast('請輸入正確金額'); return; }
+      } else if (key === 'mealplan') {
+        list = plugin.meals;
+        value = {
+          date: document.getElementById('plugin-meal-date').value,
+          title: document.getElementById('plugin-meal-title').value.trim(),
+          ingredients: document.getElementById('plugin-meal-ingredients').value.trim()
+        };
+        if (!value.title) { showToast('請輸入菜單名稱'); return; }
+      } else if (key === 'travel') {
+        list = plugin.trips;
+        value = {
+          title: document.getElementById('plugin-trip-title').value.trim(),
+          date: document.getElementById('plugin-trip-date').value
+        };
+        if (!value.title) { showToast('請輸入旅程名稱'); return; }
+      } else if (key === 'medication') {
+        list = plugin.medications;
+        value = {
+          name: document.getElementById('plugin-med-name').value.trim(),
+          member: document.getElementById('plugin-med-member').value.trim(),
+          dose: document.getElementById('plugin-med-dose').value.trim(),
+          time: document.getElementById('plugin-med-time').value,
+          reminderMinutes: Number(document.getElementById('plugin-med-reminder').value),
+          notifiedDate: '',
+          logs: edit && Array.isArray(edit.logs) ? edit.logs : []
+        };
+        if (!value.name || !value.time) { showToast('請填寫藥品名稱和提醒時間'); return; }
+      } else return;
+
+      if (edit) {
+        Object.assign(edit, value);
+        if (key === 'utilities') {
+          const reminder = appState.schedule.find(event => event.sourceKey === `bill-${edit.id}` && !event.done);
+          if (reminder) {
+            reminder.title = `繳費：${edit.title}`;
+            reminder.datetime = `${edit.dueDate}T09:00`;
+            reminder.time = reminder.datetime;
+            reminder.notifiedFor = null;
+          }
         }
-        window.handleCommandSubmit = originalHandler;
-      };
+      }
+      else list.unshift({ id: Date.now(), ...value, ...(key === 'utilities' ? { paid: false, history: [] } : key === 'mealplan' ? { done: false } : key === 'travel' ? { items: [] } : {}) });
+      editingPluginEntry = null;
+      openPluginFormKey = '';
+      saveState();
+      showToast(edit ? '資料已更新' : '已新增資料');
+    }
+
+    function deletePluginEntry(key, id) {
+      const plugin = appState.plugins[key];
+      if (!plugin) return;
+      const list = key === 'utilities' ? plugin.bills : key === 'mealplan' ? plugin.meals : key === 'travel' ? plugin.trips : plugin.medications;
+      const item = list.find(entry => Number(entry.id) === Number(id));
+      if (!item || !confirm(`確定刪除「${item.title || item.name}」嗎？`)) return;
+      const index = list.findIndex(entry => Number(entry.id) === Number(id));
+      list.splice(index, 1);
+      if (key === 'utilities') {
+        appState.schedule = appState.schedule.filter(event => event.sourceKey !== `bill-${id}`);
+      }
+      if (editingPluginEntry && editingPluginEntry.key === key && Number(editingPluginEntry.id) === Number(id)) cancelPluginForm();
+      saveState();
+      showToast('已刪除');
+    }
+
+    function deleteLegacyPluginNote(key, index) {
+      const notes = appState.plugins[key]?.legacyNotes;
+      if (!Array.isArray(notes) || !notes[index]) return;
+      if (!confirm('確定移除這筆舊版備註嗎？')) return;
+      notes.splice(index, 1);
+      saveState();
+    }
+
+    function localDateKey(date = new Date()) {
+      const pad = value => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function formatPluginDate(value) {
+      const date = new Date(`${value}T12:00:00`);
+      return Number.isNaN(date.getTime()) ? escapeHTML(value) : new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' }).format(date);
+    }
+
+    function advanceBillDate(dateString, repeat) {
+      const [year, month, day] = dateString.split('-').map(Number);
+      const targetMonth = new Date(year, month - 1 + (repeat === 'monthly' ? 1 : 12), 1);
+      const lastDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
+      const pad = value => String(value).padStart(2, '0');
+      return `${targetMonth.getFullYear()}-${pad(targetMonth.getMonth() + 1)}-${pad(Math.min(day, lastDay))}`;
+    }
+
+    function toggleBillPaid(id) {
+      const plugin = appState.plugins.utilities;
+      const bill = plugin.bills.find(item => Number(item.id) === Number(id));
+      if (!bill) return;
+      if (bill.repeat && bill.repeat !== 'none' && !bill.paid) {
+        bill.history = Array.isArray(bill.history) ? bill.history : [];
+        bill.history.unshift({ dueDate: bill.dueDate, paidAt: new Date().toISOString(), amount: bill.amount });
+        bill.dueDate = advanceBillDate(bill.dueDate, bill.repeat);
+        const event = appState.schedule.find(item => item.sourceKey === `bill-${bill.id}` && !item.done);
+        if (event) {
+          event.title = `繳費：${bill.title}`;
+          event.datetime = `${bill.dueDate}T09:00`;
+          event.time = event.datetime;
+          event.done = false;
+          event.notifiedFor = null;
+        }
+        bill.scheduleId = null;
+      } else if (bill.paid) bill.paid = false;
+      else {
+        bill.paid = true;
+        bill.history = Array.isArray(bill.history) ? bill.history : [];
+        bill.history.unshift({ dueDate: bill.dueDate, paidAt: new Date().toISOString(), amount: bill.amount });
+      }
+      if (bill.paid) {
+        const event = appState.schedule.find(item => item.sourceKey === `bill-${bill.id}` && !item.done);
+        if (event) event.done = true;
+      }
+      saveState();
+    }
+
+    function addBillReminder(id) {
+      const bill = appState.plugins.utilities.bills.find(item => Number(item.id) === Number(id));
+      if (!bill || !bill.dueDate) return;
+      const existing = appState.schedule.find(event => event.sourceKey === `bill-${bill.id}` && !event.done);
+      if (existing) { showToast('這筆帳單已加入提醒'); return; }
+      appState.schedule.unshift({
+        id: Date.now(), title: `繳費：${bill.title}`, datetime: `${bill.dueDate}T09:00`, time: `${bill.dueDate}T09:00`,
+        tag: '繳費', reminderMinutes: 1440, done: false, notifiedFor: null, sourceKey: `bill-${bill.id}`
+      });
+      bill.scheduleId = appState.schedule[0].id;
+      saveState();
+      showToast('已加入家庭行事曆（到期日前一天提醒）');
+    }
+
+    function addMealIngredientsToShopping(id) {
+      const meal = appState.plugins.mealplan.meals.find(item => Number(item.id) === Number(id));
+      if (!meal || !meal.ingredients) { showToast('這道菜還沒有填寫食材'); return; }
+      const ingredients = meal.ingredients.split(/[，,、\n]/).map(item => item.trim()).filter(Boolean);
+      let added = 0;
+      ingredients.forEach(text => {
+        if (!appState.shopping.some(item => item.text.toLowerCase() === text.toLowerCase() && !item.done)) {
+          appState.shopping.unshift({ id: Date.now() + added, text, category: '晚餐食材', done: false });
+          added += 1;
+        }
+      });
+      saveState();
+      showToast(added ? `已加入 ${added} 項食材到採買清單` : '食材已在採買清單中');
+    }
+
+    function toggleMealDone(id) {
+      const meal = appState.plugins.mealplan.meals.find(item => Number(item.id) === Number(id));
+      if (!meal) return;
+      meal.done = !meal.done;
+      saveState();
+    }
+
+    function addTripItem(tripId) {
+      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
+      const input = document.getElementById(`trip-item-${tripId}`);
+      const text = input?.value.trim();
+      if (!trip || !text) return;
+      trip.items = Array.isArray(trip.items) ? trip.items : [];
+      const assignee = document.getElementById(`trip-assignee-${tripId}`)?.value || '';
+      trip.items.unshift({ id: Date.now(), text, assignee, done: false });
+      saveState();
+    }
+
+    function toggleTripItem(tripId, itemId) {
+      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
+      const item = trip?.items?.find(entry => Number(entry.id) === Number(itemId));
+      if (!item) return;
+      item.done = !item.done;
+      saveState();
+    }
+
+    function deleteTripItem(tripId, itemId) {
+      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
+      if (!trip) return;
+      trip.items = (trip.items || []).filter(item => Number(item.id) !== Number(itemId));
+      saveState();
+    }
+
+    function editTripItem(tripId, itemId) {
+      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
+      const item = trip?.items?.find(entry => Number(entry.id) === Number(itemId));
+      if (!item) return;
+      const updated = prompt('修改打包項目：', item.text);
+      if (updated === null) return;
+      if (!updated.trim()) { showToast('項目不能留白'); return; }
+      item.text = updated.trim();
+      saveState();
+    }
+
+    function editTripItemAssignment(tripId, itemId) {
+      const trip = appState.plugins.travel.trips.find(entry => Number(entry.id) === Number(tripId));
+      const item = trip?.items?.find(entry => Number(entry.id) === Number(itemId));
+      if (!item) return;
+      const names = ['全家', ...(appState.contacts || []).filter(contact => !isEmergencyHotline(contact)).map(contact => contact.name)];
+      const updated = prompt(`輸入負責家人名稱（可用：${names.join('、')}）`, item.assignee || '');
+      if (updated === null) return;
+      item.assignee = updated.trim();
+      saveState();
+    }
+
+    function cloneTravelTrip(id) {
+      const trip = appState.plugins.travel.trips.find(entry => Number(entry.id) === Number(id));
+      if (!trip) return;
+      appState.plugins.travel.trips.unshift({
+        id: Date.now(),
+        title: `${trip.title}（複製）`,
+        date: '',
+        items: (trip.items || []).map(item => ({ id: Date.now() + Math.floor(Math.random() * 10000), text: item.text, assignee: item.assignee || '', done: false }))
+      });
+      saveState();
+      showToast('已複製打包清單，可再修改旅程日期');
+    }
+
+    function medicationTakenToday(medication) {
+      const today = localDateKey();
+      return (medication.logs || []).some(log => log.date === today);
+    }
+
+    function toggleMedicationTaken(id) {
+      const med = appState.plugins.medication.medications.find(item => Number(item.id) === Number(id));
+      if (!med) return;
+      med.logs = Array.isArray(med.logs) ? med.logs : [];
+      const today = localDateKey();
+      const index = med.logs.findIndex(log => log.date === today);
+      if (index >= 0) med.logs.splice(index, 1);
+      else med.logs.unshift({ date: today, takenAt: new Date().toISOString() });
+      saveState();
     }
 
     /**
@@ -2200,7 +2585,7 @@ ${event.tag || '家庭提醒'}`);
       try {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.shopping && parsed.expenses) {
-          appState = { ...DEFAULT_STATE, ...parsed };
+          appState = { ...DEFAULT_STATE, ...parsed, plugins: normalizePlugins(parsed.plugins || {}) };
           saveState();
           applyTheme(appState.theme);
           renderPluginToggles();
