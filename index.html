@@ -60,11 +60,29 @@
       color: #111827;
       --bg-surface: #FFFFFF;
       --bg-surface-elevated: #FEF3C7;
-      --border-subtle: rgba(17, 24, 39, 0.12);
-      --text-muted: #4B5563;
+      --border-subtle: rgba(17, 24, 39, 0.14);
+      --text-muted: #374151;
       --pill-bg: #2B2D35;
       --pill-border: #8E929F;
-      --bottom-bar-bg: rgba(255, 255, 255, 0.95);
+      --bottom-bar-bg: rgba(255, 255, 255, 0.96);
+    }
+
+    /* 亮彩模式下提升半透明邊框、分隔線與次要按鈕的可見度 */
+    body.theme-light .border-white\/10,
+    body.theme-light .border-white\/15,
+    body.theme-light .border-white\/20 {
+      border-color: rgba(17, 24, 39, 0.16) !important;
+    }
+
+    body.theme-light .bg-white\/5,
+    body.theme-light .bg-white\/10,
+    body.theme-light .bg-white\/15 {
+      background-color: rgba(17, 24, 39, 0.06) !important;
+    }
+
+    body.theme-light .bg-white\/20,
+    body.theme-light .bg-white\/25 {
+      background-color: rgba(17, 24, 39, 0.11) !important;
     }
 
     /* 還原圖片中的「家庭管家」膠囊標題框 */
@@ -1633,10 +1651,8 @@ ${event.tag || '家庭提醒'}`);
     function normalizeLineTarget(raw) {
       const val = String(raw || '').trim();
       if (!val) return '';
-      // 若使用者直接貼上 LINE 個人檔案專屬連結（如 https://line.me/ti/p/xxxx 或 line://ti/p/~xxxx）
       const urlMatch = val.match(/(https?:\/\/line\.me\/[^\s]+|line:\/\/[^\s]+)/i);
       if (urlMatch) return urlMatch[1];
-      // 若只輸入 LINE ID（移除開頭 @ 符號）
       const cleanId = val.replace(/^@/, '');
       return `https://line.me/ti/p/~${encodeURIComponent(cleanId)}`;
     }
@@ -1650,7 +1666,6 @@ ${event.tag || '家庭提醒'}`);
         window.open(lineTarget, '_blank', 'noopener,noreferrer');
         return;
       }
-      // 尚未設定 LINE ID / 連結時：自動複製聯絡人姓名並開啟 LINE，方便在搜尋欄直接貼上找人
       const tempInput = document.createElement('textarea');
       tempInput.value = contact.name;
       document.body.appendChild(tempInput);
@@ -1709,7 +1724,6 @@ ${event.tag || '家庭提醒'}`);
         const locationDisplay = String(c.address || '').trim()
           || (hasCoords ? `GPS：${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}` : '');
 
-        // 主操作列：緊急專線一律維持一般電話；一般聯絡人依「預設通話方式」切換 LINE 或一般電話
         let primaryActionsHTML = '';
         if (emergency && !hasLoc) {
           primaryActionsHTML = `
@@ -2019,11 +2033,9 @@ ${event.tag || '家庭提醒'}`);
       if (statusEl) statusEl.textContent = '📷 正在讀取相片拍攝地點與製作縮圖...';
 
       try {
-        // 1. 產生輕量壓縮縮圖（避免塞爆 localStorage）
         const thumbDataUrl = await createCompressedThumbnail(file, 360, 0.72);
         draftContactLocation.photoThumb = thumbDataUrl;
 
-        // 2. 讀取 EXIF GPS 資訊
         let gps = null;
         if (window.exifr && typeof window.exifr.gps === 'function') {
           gps = await window.exifr.gps(file);
@@ -2289,7 +2301,6 @@ ${event.tag || '家庭提醒'}`);
      * 未來擴充模組中心 (Plugin Architecture)
      * ============================================================================
      */
-    // 功能中心：功能開關只控制首頁是否顯示，停用時保留該功能的所有資料。
     let openPluginFormKey = '';
     let editingPluginEntry = null;
 
@@ -2466,119 +2477,99 @@ ${event.tag || '家庭提醒'}`);
 
     const KTV_POPULAR_CATALOG = [
       // ==================== 男歌手 ====================
-      // 葉啟田
       { title: '愛拼才會贏', artist: '葉啟田', gender: '男歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '一時失志不免怨嘆，一時落魄不免膽寒' },
       { title: '故鄉', artist: '葉啟田', gender: '男歌手', lang: '台語', mood: '深情慢歌', lyricHint: '成功一定是咱的，故鄉的月娘照著阮' },
       { title: '浪子的心情', artist: '葉啟田', gender: '男歌手', lang: '台語', mood: '拿手招牌', lyricHint: '冷風吹來心頭酸，浪子的心情誰人知' },
       { title: '乾杯吧', artist: '葉啟田', gender: '男歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '乾杯吧朋友，今夜不醉不歸' },
 
-      // 翁立友
       { title: '堅持', artist: '翁立友', gender: '男歌手', lang: '台語', mood: '拿手招牌', lyricHint: '堅定的心伴阮向前行，請你著愛相信我' },
       { title: '我問天', artist: '翁立友', gender: '男歌手', lang: '台語', mood: '深情慢歌', lyricHint: '我問天我問天，甘會凍麥創治' },
       { title: '迷魂香', artist: '翁立友', gender: '男歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '為你醉為你茫，迷魂香' },
       { title: '送行', artist: '翁立友', gender: '男歌手', lang: '台語', mood: '深情慢歌', lyricHint: '斷線風吹打斷線，送行的人心頭疼' },
 
-      // 洪榮宏
       { title: '一支小雨傘', artist: '洪榮宏', gender: '男歌手', lang: '台語', mood: '懷舊老歌', lyricHint: '咱二人做陣拿著一支小雨傘，雨越大我來照顧你' },
       { title: '相思雨', artist: '洪榮宏', gender: '男歌手', lang: '台語', mood: '深情慢歌', lyricHint: '落葉飄飄秋風冷，相思雨落袂停' },
       { title: '我是男子漢', artist: '洪榮宏', gender: '男歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '我是男子漢，風雨算啥貨' },
       { title: '舊情綿綿', artist: '洪榮宏', gender: '男歌手', lang: '懷舊老歌', lyricHint: '一言說出就要放乎忘記，舊情綿綿' },
 
-      // 伍佰
       { title: '挪威的森林', artist: '伍佰', gender: '男歌手', lang: '國語', mood: '拿手招牌', lyricHint: '讓我將你心兒摘下，試著將它慢慢溶化' },
       { title: '浪人情歌', artist: '伍佰', gender: '男歌手', lang: '國語', mood: '炒熱氣氛', lyricHint: '不要再想你，不要再愛你，讓時間悄悄的飛逝' },
       { title: 'Last Dance', artist: '伍佰', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '所以暫時將你眼睛閉了起來，黑暗之中漂浮我的期待' },
       { title: '樹枝孤鳥', artist: '伍佰', gender: '男歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '愛人那會變心，親像樹枝孤鳥' },
 
-      // 周杰倫
       { title: '雙節棍', artist: '周杰倫', gender: '男歌手', lang: '國語', mood: '炒熱氣氛', lyricHint: '快使用雙節棍，哼哼哈兮' },
       { title: '告白氣球', artist: '周杰倫', gender: '男歌手', lang: '國語', mood: '開嗓必唱', lyricHint: '親愛的愛上你，從那天起，甜蜜的很輕易' },
       { title: '稻香', artist: '周杰倫', gender: '男歌手', lang: '國語', mood: '開嗓必唱', lyricHint: '還記得你說家是唯一的城堡，隨著稻香河流繼續奔跑' },
       { title: '青花瓷', artist: '周杰倫', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '天青色等煙雨，而我在等你' },
       { title: '千里之外', artist: '周杰倫', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '我送你離開千里之外，你無聲黑白' },
 
-      // 林俊傑
       { title: '江南', artist: '林俊傑', gender: '男歌手', lang: '國語', mood: '拿手招牌', lyricHint: '風到這裡就是黏，黏住過客的思念' },
       { title: '修煉愛情', artist: '林俊傑', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '修煉愛情的心酸，學會放好以前的渴望' },
       { title: '不為誰而作的歌', artist: '林俊傑', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '夢為努力澆了水，愛在背後往前推' },
       { title: '豆漿油條', artist: '林俊傑', gender: '男歌手', lang: '國語', mood: '開嗓必唱', lyricHint: '喝純白的豆漿，是純白的浪漫' },
 
-      // 陳奕迅
       { title: '十年', artist: '陳奕迅', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '十年之前，我不認識你，你不屬於我' },
       { title: 'K歌之王', artist: '陳奕迅', gender: '男歌手', lang: '國語', mood: '拿手招牌', lyricHint: '我唱得不夠動人你別皺眉，我願意和你約定至死' },
       { title: '浮誇', artist: '陳奕迅', gender: '男歌手', lang: '日文/西洋', mood: '炒熱氣氛', lyricHint: '你當我浮誇吧，誇張只因我很怕' },
       { title: '愛情轉移', artist: '陳奕迅', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '把一個人的溫暖，轉移到另一個的胸膛' },
 
-      // 張學友
       { title: '吻別', artist: '張學友', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '我和你吻別，在無人的街' },
       { title: '一路上有你', artist: '張學友', gender: '男歌手', lang: '國語', mood: '拿手招牌', lyricHint: '一路上有你，苦一點也願意' },
       { title: '祝福', artist: '張學友', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '傷離別，離別雖然在眼前' },
       { title: '心如刀割', artist: '張學友', gender: '男歌手', lang: '國語', mood: '深情慢歌', lyricHint: '我是真的為你哭了，你是真的隨他走了' },
 
-      // 盧廣仲
       { title: '刻在我心底的名字', artist: '盧廣仲', gender: '男歌手', lang: '國語', mood: '拿手招牌', lyricHint: '刻在我心底的名字，忘記了時間這回事' },
       { title: '魚仔', artist: '盧廣仲', gender: '男歌手', lang: '台語', mood: '深情慢歌', lyricHint: '看魚仔在那游來游去，游來游去' },
       { title: '早安晨之美', artist: '盧廣仲', gender: '男歌手', lang: '國語', mood: '開嗓必唱', lyricHint: '對啊對啊，對啊對啊，對啊對啊' },
 
       // ==================== 女歌手 ====================
-      // 江蕙
       { title: '酒後的心聲', artist: '江蕙', gender: '女歌手', lang: '台語', mood: '深情慢歌', lyricHint: '為何乎我醉，乎我醉，乎我醉袂醒' },
       { title: '家後', artist: '江蕙', gender: '女歌手', lang: '台語', mood: '拿手招牌', lyricHint: '有一日咱若老，找無人甲咱友孝' },
       { title: '落雨聲', artist: '江蕙', gender: '女歌手', lang: '台語', mood: '深情慢歌', lyricHint: '落雨聲若親像一條歌，誰知影阮越頭毋敢聽' },
       { title: '甲你攬牢牢', artist: '江蕙', gender: '女歌手', lang: '台語', mood: '深情慢歌', lyricHint: '我欲甲你攬牢牢，因為驚你半暝啊爬起來哭' },
-      { title: '惜别的海岸', artist: '江蕙', gender: '女歌手', lang: '台語', mood: '懷舊老歌', lyricHint: '苦澀的海風吹來，只要你平安回來' },
+      { title: '惜別的海岸', artist: '江蕙', gender: '女歌手', lang: '台語', mood: '懷舊老歌', lyricHint: '苦澀的海風吹來，只要你平安回來' },
 
-      // 張秀卿
       { title: '車站', artist: '張秀卿', gender: '女歌手', lang: '台語', mood: '拿手招牌', lyricHint: '火車已經到車站，阮的心頭漸漸重' },
       { title: '辣妹駕到', artist: '張秀卿', gender: '女歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '辣妹駕到，全部閃開' },
       { title: '想厝的心情', artist: '張秀卿', gender: '女歌手', lang: '台語', mood: '深情慢歌', lyricHint: '異鄉的月娘光光，想厝的心情誰人問' },
 
-      // 鄧麗君
       { title: '月亮代表我的心', artist: '鄧麗君', gender: '女歌手', lang: '懷舊老歌', mood: '深情慢歌', lyricHint: '你問我愛你有多深，我愛你有幾分' },
       { title: '甜蜜蜜', artist: '鄧麗君', gender: '女歌手', lang: '懷舊老歌', mood: '開嗓必唱', lyricHint: '甜蜜蜜，你笑得甜蜜蜜' },
       { title: '我只在乎你', artist: '鄧麗君', gender: '女歌手', lang: '懷舊老歌', mood: '拿手招牌', lyricHint: '任時光匆匆流去，我只在乎你' },
       { title: '小城故事', artist: '鄧麗君', gender: '女歌手', lang: '懷舊老歌', mood: '開嗓必唱', lyricHint: '小城故事多，充滿喜和樂' },
       { title: '千言萬語', artist: '鄧麗君', gender: '女歌手', lang: '懷舊老歌', mood: '深情慢歌', lyricHint: '不知道為了什麼，憂愁它圍繞著我' },
 
-      // 鳳飛飛
       { title: '掌聲響起', artist: '鳳飛飛', gender: '女歌手', lang: '懷舊老歌', mood: '拿手招牌', lyricHint: '孤獨站在這舞台，聽到掌聲響起來' },
       { title: '流水年華', artist: '鳳飛飛', gender: '女歌手', lang: '懷舊老歌', mood: '懷舊老歌', lyricHint: '朦朧的街燈，靜靜躺在小雨中' },
       { title: '祝你幸福', artist: '鳳飛飛', gender: '女歌手', lang: '懷舊老歌', mood: '開嗓必唱', lyricHint: '送你一份愛的禮物，我祝你幸福' },
       { title: '心肝寶貝', artist: '鳳飛飛', gender: '女歌手', lang: '台語', mood: '深情慢歌', lyricHint: '月娘光光掛天頂，嫦娥置那住' },
 
-      // 黃妃
       { title: '追追追', artist: '黃妃', gender: '女歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '千江水千江月，千里帆千重山' },
       { title: '非常女', artist: '黃妃', gender: '女歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '緣投沒什麼稀奇，有錢的男人一大堆' },
-      { title: '妆乎水水', artist: '黃妃', gender: '女歌手', lang: '台語', mood: '開嗓必唱', lyricHint: '今日我欲妆乎水水，歡歡喜喜來去約會' },
+      { title: '妝乎水水', artist: '黃妃', gender: '女歌手', lang: '台語', mood: '開嗓必唱', lyricHint: '今日我欲妝乎水水，歡歡喜喜來去約會' },
 
-      // 陳盈潔
       { title: '風飛沙', artist: '陳盈潔', gender: '女歌手', lang: '台語', mood: '懷舊老歌', lyricHint: '人生親像風飛沙，有誰人會凍知影' },
       { title: '海海人生', artist: '陳盈潔', gender: '女歌手', lang: '台語', mood: '炒熱氣氛', lyricHint: '人說這人生，海海海海路好行' },
       { title: '破浪人生', artist: '陳盈潔', gender: '女歌手', lang: '台語', mood: '拿手招牌', lyricHint: '船螺聲響起，破浪向前行' },
 
-      // A-Lin
       { title: '有一種悲傷', artist: 'A-Lin', gender: '女歌手', lang: '國語', mood: '深情慢歌', lyricHint: '我愛你，卻不能說，只能放你在心底' },
       { title: '失戀無罪', artist: 'A-Lin', gender: '女歌手', lang: '國語', mood: '炒熱氣氛', lyricHint: '孤獨萬歲，失戀無罪，誰保證一覺醒來有人陪' },
       { title: '給我一個理由忘記', artist: 'A-Lin', gender: '女歌手', lang: '國語', mood: '深情慢歌', lyricHint: '給我一個理由忘記，那麼愛我的你' },
 
-      // 蔡依林
       { title: '倒帶', artist: '蔡依林', gender: '女歌手', lang: '國語', mood: '拿手招牌', lyricHint: '終於看開愛回不來，而你總是太晚明白' },
       { title: '日不落', artist: '蔡依林', gender: '女歌手', lang: '國語', mood: '炒熱氣氛', lyricHint: '我要送你日不落的想念，寄出代表愛的明信片' },
       { title: '說愛你', artist: '蔡依林', gender: '女歌手', lang: '國語', mood: '開嗓必唱', lyricHint: '我的世界變得奇妙更難以言喻' },
 
       // ==================== 團體 / 男女對唱 ====================
-      // 五月天
       { title: '志明與春嬌', artist: '五月天', gender: '團體對唱', lang: '台語', mood: '開嗓必唱', lyricHint: '志明啊，咱甘有影彼呢甘願' },
       { title: '突然好想你', artist: '五月天', gender: '團體對唱', lang: '國語', mood: '深情慢歌', lyricHint: '突然好想你，你會在哪裡' },
       { title: '派對動物', artist: '五月天', gender: '團體對唱', lang: '國語', mood: '炒熱氣氛', lyricHint: 'Let’s go party party all night' },
       { title: '溫柔', artist: '五月天', gender: '團體對唱', lang: '國語', mood: '深情慢歌', lyricHint: '不知道不明瞭不想要，為什麼我的心' },
 
-      // 茄子蛋
       { title: '浪子回頭', artist: '茄子蛋', gender: '團體對唱', lang: '台語', mood: '炒熱氣氛', lyricHint: '菸一支一支點，酒一杯一杯乾' },
       { title: '浪流連', artist: '茄子蛋', gender: '團體對唱', lang: '台語', mood: '深情慢歌', lyricHint: '這個風風雨雨的社會，欲怎樣詳細解釋' },
       { title: '愛情你比我想的閣較偉大', artist: '茄子蛋', gender: '團體對唱', lang: '台語', mood: '炒熱氣氛', lyricHint: '愛情你比我想的閣較偉大，你予我這世人最後的期待' },
 
-      // 經典男女對唱
       { title: '愛情限時批', artist: '伍佰 & 萬芳', gender: '團體對唱', lang: '男女對唱', mood: '男女對唱', lyricHint: '想要問你敢括會曉，想欲問你敢括會曉' },
       { title: '屋頂', artist: '吳宗憲 / 溫嵐', gender: '團體對唱', lang: '男女對唱', mood: '男女對唱', lyricHint: '半夜三點鐘，醒來又睡不著' },
       { title: '你最珍貴', artist: '張學友 / 高慧君', gender: '團體對唱', lang: '男女對唱', mood: '男女對唱', lyricHint: '有你陪在我身邊，永遠都不覺得累' },
@@ -2612,29 +2603,24 @@ ${event.tag || '家庭提醒'}`);
       });
     }
 
-    // 取得精選歌庫篩選後的清單與歌手統計
     function getFilteredCatalogData() {
       const myTitles = new Set((appState.plugins.karaoke?.songs || []).map(s => s.title));
       const cq = catalogSearchQuery.trim().toLowerCase();
       const cqNorm = normalizeSearchText(cq);
 
-      // 1. 依性別/組合篩選
       const byGender = KTV_POPULAR_CATALOG.map((item, idx) => ({ ...item, _idx: idx }))
         .filter(item => catalogGenderFilter === '全部' || item.gender === catalogGenderFilter);
 
-      // 2. 統計該分類下的每位歌手與曲目數
       const artistCountMap = new Map();
       byGender.forEach(item => {
         artistCountMap.set(item.artist, (artistCountMap.get(item.artist) || 0) + 1);
       });
       const artists = Array.from(artistCountMap.entries()).map(([name, count]) => ({ name, count }));
 
-      // 3. 若目前選中的歌手不在該性別分類內，自動重設為「全部」
       const validArtist = catalogSelectedArtist === '全部' || artistCountMap.has(catalogSelectedArtist)
         ? catalogSelectedArtist
         : '全部';
 
-      // 4. 依歌手、關鍵字與「只看未收錄」篩選
       const filteredItems = byGender.filter(item => {
         if (validArtist !== '全部' && item.artist !== validArtist) return false;
         if (catalogHideAdded && myTitles.has(item.title)) return false;
@@ -2777,7 +2763,6 @@ ${event.tag || '家庭提醒'}`);
 
         catalogHTML = `
           <div class="rounded-2xl bg-slate-950/75 p-3.5 space-y-3 border-2 border-[#FDE047]/70 shadow-xl">
-            <!-- 標題列與高對比、大字體、不折行的「收起」按鈕 -->
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <h4 class="font-black text-lg text-[#FDE047] leading-tight">🎵 精選 KTV 歌庫</h4>
@@ -2789,7 +2774,6 @@ ${event.tag || '家庭提醒'}`);
               </button>
             </div>
 
-            <!-- 第一層：男歌手 / 女歌手 / 團體對唱 分類頁籤 -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               ${genderTabs.map(tab => `
                 <button type="button" onclick="setCatalogGenderFilter('${tab.key}')"
@@ -2799,7 +2783,6 @@ ${event.tag || '家庭提醒'}`);
               `).join('')}
             </div>
 
-            <!-- 第二層：歌手名字快選膠囊列 -->
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-black text-amber-200">🎤 選擇歌手（點名字看成名曲）：</span>
@@ -2819,7 +2802,6 @@ ${event.tag || '家庭提醒'}`);
               </div>
             </div>
 
-            <!-- 精選庫內建即時搜尋框 -->
             <div class="flex items-center gap-1.5">
               <input id="catalog-search-input" type="search" autocomplete="off"
                 value="${escapeHTML(catalogSearchQuery)}"
@@ -2833,7 +2815,6 @@ ${event.tag || '家庭提醒'}`);
               </button>
             </div>
 
-            <!-- 第三層：成名曲列表容器 -->
             <div id="karaoke-catalog-items-container" class="space-y-2">
               ${renderCatalogItemsOnlyHTML()}
             </div>
@@ -2932,7 +2913,6 @@ ${event.tag || '家庭提醒'}`);
         ${formHTML}
         ${batchHTML}
         ${pickedBannerHTML}
-        <!-- 快捷操作列：隨機抽歌 + 精選歌單挑選 / 批次匯入 -->
         <div class="grid grid-cols-3 gap-1.5">
           <button type="button" onclick="pickRandomKaraokeSong()"
             class="py-2.5 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
@@ -2948,7 +2928,6 @@ ${event.tag || '家庭提醒'}`);
           </button>
         </div>
 
-        <!-- 搜尋框：打字/注音選字/語音都不重建整個區塊，避免鍵盤跳掉 -->
         <div class="relative flex items-center gap-1.5">
           <input id="karaoke-search-input" type="search" enterkeyhint="search" autocomplete="off"
             value="${escapeHTML(karaokeSearchQuery)}"
@@ -2963,7 +2942,6 @@ ${event.tag || '家庭提醒'}`);
             class="${karaokeSearchQuery ? '' : 'hidden'} px-2.5 py-2.5 rounded-xl bg-white/20 text-white font-black text-sm shrink-0">清除</button>
         </div>
 
-        <!-- 語種篩選膠囊 -->
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           ${langs.map(l => `
             <button type="button" onclick="setKaraokeLangFilter('${l}')"
@@ -2973,7 +2951,6 @@ ${event.tag || '家庭提醒'}`);
           `).join('')}
         </div>
 
-        <!-- 仿 KTV 點歌機：字數快速篩選列 -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
           <span class="text-xs font-black text-white/80 shrink-0">字數：</span>
           ${charFilters.map(cf => `
@@ -3127,7 +3104,6 @@ ${event.tag || '家庭提醒'}`);
       showToast(`🎤 已把「${q}」加入歌本！`);
     }
 
-    // 只更新搜尋結果區塊，絕不銷毀搜尋框或中斷手機注音/鍵盤焦點
     function updateKaraokeSearchInPlace(val) {
       karaokeSearchQuery = String(val || '');
       const clearBtn = document.getElementById('karaoke-clear-btn');
@@ -3218,7 +3194,6 @@ ${event.tag || '家庭提醒'}`);
       saveState();
       showToast(added ? `🎤 成功匯入 ${added} 首歌曲！` : '清單中的歌曲都已經在歌本裡囉');
     }
-
 
     function togglePluginForm(key) {
       if (openPluginFormKey === key && !editingPluginEntry) openPluginFormKey = '';
@@ -3623,3 +3598,4 @@ ${event.tag || '家庭提醒'}`);
   </script>
 </body>
 </html>
+```[cite: 1]
