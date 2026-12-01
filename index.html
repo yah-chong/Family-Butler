@@ -67,6 +67,7 @@
       --bottom-bar-bg: rgba(255, 255, 255, 0.95);
     }
 
+    html { font-size: 16px; } body.a11y-high-contrast :focus-visible { outline: 3px solid #FDE047 !important; outline-offset: 2px; } body.a11y-high-contrast { --text-muted: #fff; } body.a11y-reduce-motion *, body.a11y-reduce-motion *::before, body.a11y-reduce-motion *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
     /* 還原圖片中的「家庭管家」膠囊標題框 */
     .butler-header-pill {
       background: linear-gradient(180deg, #3D3F47 0%, #2C2E35 100%);
@@ -297,6 +298,18 @@
         </div>
       </div>
 
+      <div onclick="openModule('inventory')"
+        class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#0F766E] to-[#14B8A6] text-white shadow-lg shadow-teal-900/30 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">🥬</div>
+          <div class="min-w-0">
+            <h3 class="text-xl sm:text-2xl font-black truncate">食材庫存與效期</h3>
+            <p id="summary-inventory" class="text-base font-bold text-teal-50 truncate">查看家中食材存量</p>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">➔</div>
+      </div>
+
       <!-- 模組 2：家庭行事曆與提醒 (陽光亮橘黃 Amber/Orange) -->
       <div onclick="openModule('schedule')"
         class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-lg shadow-orange-900/30 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3">
@@ -456,6 +469,7 @@
           <!-- JS 動態生成 -->
         </div>
 
+        <section class="p-4 rounded-2xl border border-amber-300/50 bg-amber-500/10 space-y-3"><h4 class="text-lg font-black">👓 長輩友善顯示</h4><label class="block text-base font-bold">字體大小<select id="a11y-font-scale" onchange="updateAccessibilitySetting('fontScale',Number(this.value))" class="mt-1 w-full p-3 rounded-xl bg-slate-900 text-white"><option value="1">標準</option><option value="1.125">加大</option><option value="1.25">特大</option><option value="1.375">最大</option></select></label><label class="flex gap-3 items-center text-base"><input id="a11y-contrast" type="checkbox" onchange="updateAccessibilitySetting('highContrast',this.checked)" class="w-6 h-6">提高對比</label><label class="flex gap-3 items-center text-base"><input id="a11y-motion" type="checkbox" onchange="updateAccessibilitySetting('reduceMotion',this.checked)" class="w-6 h-6">減少動畫</label></section>
         <!-- 資料持久化與備份區（防止 iPhone 清除瀏覽器快取遺失資料） -->
         <div class="mt-6 p-4 rounded-2xl border border-white/15 bg-white/5 space-y-3">
           <h4 class="text-lg font-black flex items-center gap-2">
@@ -467,11 +481,11 @@
           <div class="grid grid-cols-2 gap-3 pt-1">
             <button onclick="exportBackupData()"
               class="py-3 px-4 rounded-2xl font-bold text-base bg-[#10B981] text-white shadow active:scale-95 transition">
-              📋 複製備份碼
+              下載備份檔
             </button>
             <button onclick="promptImportBackup()"
               class="py-3 px-4 rounded-2xl font-bold text-base bg-[#3B82F6] text-white shadow active:scale-95 transition">
-              📥 貼上還原碼
+              貼上備份碼
             </button>
           </div>
           <!-- 匯入貼上區塊（預設隱藏） -->
@@ -601,6 +615,9 @@
       theme: 'dark', // 'dark' 或 'light'
       navApp: 'apple', // 'apple' (Apple 地圖) 或 'google' (Google 地圖)
       callApp: 'phone', // 'phone' (一般電話) 或 'line' (LINE 通話)
+      accessibility: { fontScale: 1, highContrast: false, reduceMotion: false },
+      monthlyBudgets: {},
+      inventory: [],
       shopping: [
         { id: 1, text: '全脂鮮奶 2 瓶', category: '生鮮', done: false },
         { id: 2, text: '有機洗選雞蛋', category: '生鮮', done: false },
@@ -613,10 +630,10 @@
         { id: 3, title: '全家周末聚餐訂位', time: '週六 18:00', tag: '家庭' }
       ],
       expenses: [
-        { id: 1, item: '全聯生鮮採買', amount: 1250, category: '餐飲日用', date: '今天' },
-        { id: 2, item: '中華電信網路費', amount: 999, category: '家庭帳單', date: '昨天' },
-        { id: 3, item: '小朋友文具與繪本', amount: 680, category: '教育育樂', date: '3天前' },
-        { id: 4, item: '週末加油費用', amount: 1921, category: '交通出行', date: '4天前' }
+        { id: 1, item: '全聯生鮮採買', amount: 1250, category: '餐飲日用', date: localDateKey(), dateISO: localDateKey() },
+        { id: 2, item: '中華電信網路費', amount: 999, category: '家庭帳單', date: localDateKey(new Date(Date.now() - 86400000)), dateISO: localDateKey(new Date(Date.now() - 86400000)) },
+        { id: 3, item: '小朋友文具與繪本', amount: 680, category: '教育育樂', date: localDateKey(new Date(Date.now() - 3 * 86400000)), dateISO: localDateKey(new Date(Date.now() - 3 * 86400000)) },
+        { id: 4, item: '週末加油費用', amount: 1921, category: '交通出行', date: localDateKey(new Date(Date.now() - 4 * 86400000)), dateISO: localDateKey(new Date(Date.now() - 4 * 86400000)) }
       ],
       contacts: [
         { id: 1, name: '爸爸手機', role: '緊急聯絡人', phone: '0912345678', lineId: '', color: 'from-[#2563EB] to-[#3B82F6]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
@@ -681,6 +698,27 @@
       mealplan: ['主菜：馬鈴薯燉肉', '配菜：蒜炒高麗菜', '湯品：玉米排骨湯']
     };
 
+    function normalizeExpenseRecord(expense) {
+      const originalDate = String(expense.dateISO || expense.date || '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(originalDate)) {
+        return { ...expense, date: originalDate, dateISO: originalDate };
+      }
+      let daysAgo = null;
+      if (['今天', '今日', '剛剛', '現在'].includes(originalDate)) daysAgo = 0;
+      else if (originalDate === '昨天') daysAgo = 1;
+      else {
+        const match = originalDate.match(/(\d+)\s*天前/);
+        if (match) daysAgo = Number(match[1]);
+      }
+      if (daysAgo !== null) {
+        const date = new Date();
+        date.setDate(date.getDate() - daysAgo);
+        const isoDate = localDateKey(date);
+        return { ...expense, date: isoDate, dateISO: isoDate, migratedRelativeDate: originalDate };
+      }
+      return { ...expense, dateISO: '', legacyDateLabel: originalDate };
+    }
+
     function normalizePlugins(savedPlugins = {}) {
       const plugins = { ...DEFAULT_STATE.plugins, ...(savedPlugins || {}) };
       Object.keys(DEFAULT_STATE.plugins).forEach(key => {
@@ -713,6 +751,10 @@
         return {
           ...DEFAULT_STATE,
           ...parsed,
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses.map(normalizeExpenseRecord) : DEFAULT_STATE.expenses,
+          inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+          monthlyBudgets: { ...(parsed.monthlyBudgets || {}) },
+          accessibility: { ...DEFAULT_STATE.accessibility, ...(parsed.accessibility || {}) },
           plugins: normalizePlugins(parsed.plugins || {})
         };
       } catch (e) {
@@ -841,8 +883,10 @@
       }
 
       // 3. 帳本摘要
-      const totalExp = appState.expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const currentMonth = localDateKey().slice(0, 7);
+      const totalExp = appState.expenses.filter(e => String(e.dateISO || '').startsWith(currentMonth)).reduce((sum, e) => sum + Number(e.amount || 0), 0);
       document.getElementById('summary-expenses').textContent = `本月累計支出：NT$ ${totalExp.toLocaleString()}`;
+      const inv=document.getElementById('summary-inventory'); if(inv) inv.textContent=appState.inventory.length ? `食材 ${appState.inventory.length} 項` : '記錄存量與有效期限';
 
       // 4. 聯絡人摘要
       const contactNames = appState.contacts.slice(0, 3).map(c => c.name).join('、');
@@ -893,7 +937,10 @@
 
       inputEl.value = '';
 
-      // 規則 1：偵測金額記帳（例如：「午餐 150元」、「買咖啡 85」）
+      // 採買語句優先處理，避免「買牛奶 50 元」被辨識成支出
+      if (/^(買|採買|要買)/.test(text)) { const item=text.replace(/^(要買|採買|買)/,'').trim(); if(item){appState.shopping.unshift({id:Date.now(),text:item,category:'快記',done:false});saveState();showToast('已加入採買：'+item);mascotSpeak('已加入採買清單');return;} }
+
+      // 規則 1：偵測金額記帳（例如：「午餐 150元」）
       const moneyMatch = text.match(/(.+?)\s*(\d+)\s*(元|塊)?$/);
       if (moneyMatch && !text.startsWith('提醒')) {
         const itemName = moneyMatch[1].replace(/^(記帳|花了|買了)/, '').trim() || '日常支出';
@@ -903,7 +950,7 @@
           item: itemName,
           amount: amount,
           category: '語音快記',
-          date: '剛剛'
+          date: localDateKey(), dateISO: localDateKey()
         });
         saveState();
         mascotSpeak(`已幫您記帳：「${itemName}」NT$ ${amount} 元！`);
@@ -953,16 +1000,8 @@
         }
       }
 
-      // 規則 3：預設加入家庭行事曆提醒（例如：「明天下午三點看牙醫」）
-      appState.schedule.unshift({
-        id: Date.now(),
-        title: text.replace(/^提醒(我)?/, '').trim(),
-        time: '待辦提醒',
-        tag: '語音'
-      });
-      saveState();
-      mascotSpeak(`收到！已為您建立家庭提醒：「${text}」。`);
-      showToast(`📅 已新增家庭提醒`);
+      showToast('快速輸入格式不明，請從家庭功能按鈕選擇要記錄的類別');
+      mascotSpeak('請使用採買、金額記帳或提醒開頭，或由功能清單選擇。');
     }
 
     // 語音辨識功能 (支援 Safari / Chrome Web Speech API)
@@ -1054,6 +1093,7 @@
         iconEl.textContent = '📅';
         titleEl.textContent = '家庭行事曆與提醒';
         bodyEl.innerHTML = renderScheduleModuleHTML();
+      } else if (moduleKey === 'inventory') { iconEl.textContent='🥬'; titleEl.textContent='食材庫存與效期'; bodyEl.innerHTML=renderInventoryModuleHTML();
       } else if (moduleKey === 'expenses') {
         iconEl.textContent = '💰';
         titleEl.textContent = '家庭帳本與支出';
@@ -1503,60 +1543,13 @@ ${event.tag || '家庭提醒'}`);
       scheduleNotificationTimer = setInterval(checkScheduleNotifications, 15000);
     }
 
-    // 3. 家庭帳本模組 HTML
-    function renderExpensesModuleHTML() {
-      const total = appState.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-      const listHTML = appState.expenses.map(ex => `
-        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#2563EB]/15 border border-[#3B82F6]/35">
-          <div class="min-w-0">
-            <p class="text-lg font-bold truncate">${escapeHTML(ex.item)}</p>
-            <span class="text-xs font-bold opacity-75">${escapeHTML(ex.date)} · ${escapeHTML(ex.category)}</span>
-          </div>
-          <div class="flex items-center gap-3 shrink-0">
-            <span class="text-xl font-black text-[#38BDF8]">$${Number(ex.amount).toLocaleString()}</span>
-            <button onclick="deleteExpenseItem(${ex.id})" class="text-red-400 font-bold text-sm px-2 py-1">✕</button>
-          </div>
-        </div>
-      `).join('');
+    // 月帳本：支出日期、分類、月份篩選、編輯刪除與預算
+    let expenseMonth=localDateKey().slice(0,7), editingExpenseId=null;
+    function renderExpensesModuleHTML(){const rows=appState.expenses.filter(e=>String(e.dateISO||'').startsWith(expenseMonth)),total=rows.reduce((n,e)=>n+Number(e.amount||0),0),budget=Number(appState.monthlyBudgets[expenseMonth]||0),cats={};rows.forEach(e=>cats[e.category||'未分類']=(cats[e.category||'未分類']||0)+Number(e.amount||0));const edit=appState.expenses.find(e=>Number(e.id)===Number(editingExpenseId));const catsHtml=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<p class="flex justify-between text-base"><b>'+escapeHTML(k)+'</b><b>NT$ '+v.toLocaleString()+'</b></p>').join('')||'<p class="text-base">本月尚無支出</p>';const list=rows.map(e=>'<article class="p-3 rounded-xl bg-blue-900/40"><p class="text-lg font-bold">'+escapeHTML(e.item)+'　$'+Number(e.amount).toLocaleString()+'</p><p class="text-base">'+escapeHTML(e.dateISO)+' · '+escapeHTML(e.category||'未分類')+'</p><button onclick="editExpenseItem('+Number(e.id)+')" class="p-2 bg-blue-700 rounded-lg">編輯</button> <button onclick="deleteExpenseItem('+Number(e.id)+')" class="p-2 bg-red-700 rounded-lg">刪除</button></article>').join('');return '<div class="grid grid-cols-2 gap-2"><label class="text-base">月份<input type="month" value="'+expenseMonth+'" onchange="changeExpenseMonth(this.value)" class="w-full p-3 bg-slate-900 rounded-xl"></label><label class="text-base">月預算<input id="month-budget" type="number" min="0" value="'+(budget||'')+'" class="w-full p-3 bg-slate-900 rounded-xl"></label></div><button onclick="saveMonthlyBudget()" class="w-full p-3 bg-violet-700 rounded-xl text-lg">儲存預算</button><section class="p-4 bg-gradient-to-r from-blue-700 to-cyan-700 rounded-xl"><b class="text-2xl">本月 NT$ '+total.toLocaleString()+'</b>'+(budget?'<p class="text-base">預算 '+budget.toLocaleString()+' · '+(total>budget?'超出 '+(total-budget).toLocaleString():'剩餘 '+(budget-total).toLocaleString())+' 元</p>':'')+'</section><section class="p-4 bg-white/5 rounded-xl"><h4 class="text-lg font-black">分類分析</h4>'+catsHtml+'</section><section class="p-4 border border-white/20 rounded-xl space-y-2"><h4 class="text-lg font-black">'+(edit?'編輯支出':'新增支出')+'</h4><label class="block text-base">項目<input id="new-exp-item" value="'+(edit?escapeHTML(edit.item):'')+'" class="w-full p-3 bg-slate-900 rounded-xl"></label><div class="grid grid-cols-2 gap-2"><label class="text-base">金額<input id="new-exp-amount" type="number" min="1" inputmode="numeric" value="'+(edit?edit.amount:'')+'" class="w-full p-3 bg-slate-900 rounded-xl"></label><label class="text-base">日期<input id="new-exp-date" type="date" value="'+(edit?edit.dateISO:localDateKey())+'" class="w-full min-w-0 p-3 bg-slate-900 rounded-xl"></label></div><label class="block text-base">分類<select id="new-exp-category" class="w-full p-3 bg-slate-900 rounded-xl"><option>餐飲日用</option><option>家庭帳單</option><option>交通出行</option><option>教育育樂</option><option>醫療保健</option><option>其他</option></select></label><button onclick="saveExpenseItem()" class="w-full p-3 bg-blue-600 rounded-xl text-lg font-black">儲存支出</button>'+(edit?'<button onclick="cancelEditExpense()" class="w-full p-3 bg-slate-600 rounded-xl">取消</button>':'')+'</section>'+(appState.expenses.some(e=>!e.dateISO)?'<p class="text-amber-200 text-base">未標準化日期的舊資料不納入月份統計，請選取編輯後補上日期。</p>':'')+'<div class="space-y-2">'+(list||'<p class="text-base text-center">本月尚無支出</p>')+'</div>'}
+    function changeExpenseMonth(v){if(/^\d{4}-\d{2}$/.test(v))expenseMonth=v;openModule('expenses')}function saveMonthlyBudget(){let v=Number(document.getElementById('month-budget').value||0);if(v)appState.monthlyBudgets[expenseMonth]=v;else delete appState.monthlyBudgets[expenseMonth];saveState();openModule('expenses')}function saveExpenseItem(){let item=document.getElementById('new-exp-item').value.trim(),amount=Number(document.getElementById('new-exp-amount').value),dateISO=document.getElementById('new-exp-date').value,category=document.getElementById('new-exp-category').value;if(!item||amount<=0||!dateISO){showToast('請填寫項目、金額與日期');return}if(editingExpenseId!==null){let x=appState.expenses.find(e=>Number(e.id)===Number(editingExpenseId));if(x)Object.assign(x,{item,amount,category,date:dateISO,dateISO});editingExpenseId=null}else appState.expenses.unshift({id:Date.now(),item,amount,category,date:dateISO,dateISO});saveState();openModule('expenses')}function editExpenseItem(id){editingExpenseId=id;openModule('expenses')}function cancelEditExpense(){editingExpenseId=null;openModule('expenses')}function deleteExpenseItem(id){appState.expenses=appState.expenses.filter(e=>Number(e.id)!==Number(id));saveState();openModule('expenses')}
 
-      return `
-        <div class="p-4 rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#06B6D4] text-white flex items-center justify-between">
-          <span class="text-lg font-bold">本月家庭總支出</span>
-          <span class="text-2xl sm:text-3xl font-black">NT$ ${total.toLocaleString()}</span>
-        </div>
-        <div class="flex gap-2">
-          <input id="new-exp-item" type="text" placeholder="項目（如：晚餐）"
-            class="flex-1 min-w-0 px-3.5 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold focus:outline-none" />
-          <input id="new-exp-amount" type="number" inputmode="numeric" placeholder="金額"
-            class="w-28 px-3.5 py-3 rounded-2xl bg-black/25 border border-white/20 text-base font-bold focus:outline-none" />
-          <button onclick="addExpenseItem()" class="px-4 py-3 rounded-2xl bg-[#2563EB] text-white font-black text-base shrink-0">
-            記帳
-          </button>
-        </div>
-        <div class="space-y-2.5 pt-1">
-          ${listHTML}
-        </div>
-      `;
-    }
-
-    function addExpenseItem() {
-      const item = document.getElementById('new-exp-item').value.trim();
-      const amount = parseInt(document.getElementById('new-exp-amount').value, 10);
-      if (!item || isNaN(amount) || amount <= 0) {
-        showToast('請輸入項目與正確金額');
-        return;
-      }
-      appState.expenses.unshift({ id: Date.now(), item, amount, category: '家庭支出', date: '今天' });
-      saveState();
-      openModule('expenses');
-      showToast(`已記錄支出 $${amount}`);
-    }
-
-    function deleteExpenseItem(id) {
-      appState.expenses = appState.expenses.filter(i => i.id !== id);
-      saveState();
-      openModule('expenses');
-    }
+    // 食材存量與效期，可調整數量並編輯刪除
+    let editingInventoryId=null;function renderInventoryModuleHTML(){let edit=appState.inventory.find(i=>Number(i.id)===Number(editingInventoryId));let rows=appState.inventory.map(i=>{let status=i.expiryDate&&i.expiryDate<localDateKey()?'已過期':i.expiryDate&&i.expiryDate<=localDateKey(new Date(Date.now()+259200000))?'即將到期':Number(i.quantity)<=Number(i.minQuantity||0)?'存量偏低':'正常';return '<article class="p-4 bg-white/5 rounded-xl space-y-2"><b class="text-lg">'+escapeHTML(i.name)+' · '+status+'</b><p class="text-base">'+Number(i.quantity)+' '+escapeHTML(i.unit||'份')+' · 效期 '+escapeHTML(i.expiryDate||'未設定')+'</p><button onclick="adjustInventory('+Number(i.id)+',-1)" class="p-2 bg-slate-600 rounded">−</button> <button onclick="adjustInventory('+Number(i.id)+',1)" class="p-2 bg-teal-700 rounded">＋</button> <button onclick="editInventoryItem('+Number(i.id)+')" class="p-2 bg-blue-700 rounded">編輯</button> <button onclick="deleteInventoryItem('+Number(i.id)+')" class="p-2 bg-red-700 rounded">刪除</button></article>'}).join('');return '<section class="p-4 bg-teal-900/40 rounded-xl space-y-2"><h4 class="text-lg">'+(edit?'修改':'新增')+'食材</h4><label class="block text-base">名稱<input id="inv-name" value="'+(edit?escapeHTML(edit.name):'')+'" class="w-full p-3 bg-slate-900 rounded"></label><div class="grid grid-cols-2 gap-2"><label class="text-base">數量<input id="inv-qty" type="number" min="0" step="0.1" value="'+(edit?edit.quantity:1)+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label><label class="text-base">單位<input id="inv-unit" value="'+(edit?escapeHTML(edit.unit||'份'):'份')+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label><label class="text-base">低庫存提醒<input id="inv-min" type="number" min="0" value="'+(edit?edit.minQuantity||0:0)+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label><label class="text-base">到期日<input id="inv-expiry" type="date" value="'+(edit?edit.expiryDate||'':'')+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label></div><button onclick="saveInventoryItem()" class="w-full p-3 bg-teal-500 text-slate-950 rounded-xl text-lg font-black">儲存食材</button>'+(edit?'<button onclick="editingInventoryId=null;openModule('inventory')" class="w-full p-3 bg-slate-600 rounded">取消</button>':'')+'</section><div class="space-y-2">'+(rows||'<p class="text-base">尚無庫存，新增第一項食材。</p>')+'</div>'}function saveInventoryItem(){let name=document.getElementById('inv-name').value.trim(),quantity=Number(document.getElementById('inv-qty').value),unit=document.getElementById('inv-unit').value.trim()||'份',minQuantity=Number(document.getElementById('inv-min').value||0),expiryDate=document.getElementById('inv-expiry').value;if(!name||quantity<0){showToast('請填食材名稱與數量');return}if(editingInventoryId!==null){let i=appState.inventory.find(x=>Number(x.id)===Number(editingInventoryId));if(i)Object.assign(i,{name,quantity,unit,minQuantity,expiryDate});editingInventoryId=null}else appState.inventory.unshift({id:Date.now(),name,quantity,unit,minQuantity,expiryDate});saveState();openModule('inventory')}function editInventoryItem(id){editingInventoryId=id;openModule('inventory')}function adjustInventory(id,d){let i=appState.inventory.find(x=>Number(x.id)===Number(id));if(i){i.quantity=Math.max(0,Number(i.quantity)+d);saveState();openModule('inventory')}}function deleteInventoryItem(id){appState.inventory=appState.inventory.filter(i=>Number(i.id)!==Number(id));saveState();openModule('inventory')}
 
     // 4. 常用聯絡人模組（手機版優化排版：單行不折行、消除重複按鈕、緊急號碼降噪、頂部新增入口、三種住處設定）
     const CONTACT_COLORS = [
@@ -3189,45 +3182,14 @@ ${event.tag || '家庭提醒'}`);
      * 資料備份匯出與還原 (使用 document.execCommand('copy') 確保相容性)
      * ============================================================================
      */
-    function exportBackupData() {
-      const jsonStr = JSON.stringify(appState);
-      const tempInput = document.createElement('textarea');
-      tempInput.value = jsonStr;
-      document.body.appendChild(tempInput);
-      tempInput.select();
-      try {
-        document.execCommand('copy');
-        showToast('📋 備份碼已複製！請貼到備忘錄保存');
-      } catch (e) {
-        showToast('複製失敗，請手動選取複製');
-      }
-      document.body.removeChild(tempInput);
-    }
-
-    function promptImportBackup() {
-      const box = document.getElementById('import-box');
-      box.classList.toggle('hidden');
-    }
-
-    function executeImportBackup() {
-      const raw = document.getElementById('import-textarea').value.trim();
-      if (!raw) return;
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.shopping && parsed.expenses) {
-          appState = { ...DEFAULT_STATE, ...parsed, plugins: normalizePlugins(parsed.plugins || {}) };
-          saveState();
-          applyTheme(appState.theme);
-          renderPluginToggles();
-          closeModal('extensions-modal');
-          showToast('🎉 家庭資料已成功還原！');
-        } else {
-          showToast('備份碼格式不正確');
-        }
-      } catch (e) {
-        showToast('無法解析備份碼，請確認複製完整');
-      }
-    }
+    let backupRestoreCandidate=null;
+    function exportBackupData(){const payload={app:'family-butler',version:2,exportedAt:new Date().toISOString(),data:appState};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='family-butler-backup-'+localDateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('備份檔已下載，請存放在安全位置');}
+    function promptImportBackup(){const box=document.getElementById('import-box');if(box)box.classList.toggle('hidden')}
+    function previewBackupFile(file){if(!file)return;file.text().then(text=>parseBackupCandidate(text)).catch(()=>showToast('無法讀取備份檔'))}
+    function executeImportBackup(){const el=document.getElementById('import-textarea');if(el)parseBackupCandidate(el.value.trim())}
+    function parseBackupCandidate(raw){try{const obj=JSON.parse(raw);const data=obj&&obj.data?obj.data:obj;if(!data||!Array.isArray(data.shopping)||!Array.isArray(data.expenses))throw Error('format');backupRestoreCandidate=data;const box=document.getElementById('backup-preview'),label=document.getElementById('backup-preview-text');if(box&&label){label.textContent='備份預覽：採買 '+data.shopping.length+' 項、提醒 '+(data.schedule||[]).length+' 項、支出 '+data.expenses.length+' 筆。確認後將以備份資料取代此裝置資料。';box.classList.remove('hidden')}else if(confirm('備份格式正確。要還原並取代這台裝置的資料嗎？'))confirmBackupRestore()}catch(e){showToast('備份格式無效或內容不完整')}}
+    function confirmBackupRestore(){if(!backupRestoreCandidate)return;const d=backupRestoreCandidate;appState={...DEFAULT_STATE,...d,expenses:d.expenses.map(normalizeExpenseRecord),inventory:Array.isArray(d.inventory)?d.inventory:[],monthlyBudgets:d.monthlyBudgets||{},accessibility:{...DEFAULT_STATE.accessibility,...(d.accessibility||{})},plugins:normalizePlugins(d.plugins||{})};saveState();applyTheme(appState.theme);applyAccessibilitySettings();renderPluginToggles();backupRestoreCandidate=null;const box=document.getElementById('backup-preview');if(box)box.classList.add('hidden');closeModal('extensions-modal');showToast('家庭資料已還原')}
+    function cancelBackupRestore(){backupRestoreCandidate=null;const box=document.getElementById('backup-preview');if(box)box.classList.add('hidden');const input=document.getElementById('backup-file-input');if(input)input.value=''}
 
     /**
      * ============================================================================
@@ -3268,10 +3230,12 @@ ${event.tag || '家庭提醒'}`);
         .replace(/"/g, '&quot;');
     }
 
+    function applyAccessibilitySettings(){const a=appState.accessibility||{};document.documentElement.style.fontSize=(16*(Number(a.fontScale)||1))+'px';document.body.classList.toggle('a11y-high-contrast',!!a.highContrast);document.body.classList.toggle('a11y-reduce-motion',!!a.reduceMotion);const f=document.getElementById('a11y-font-scale');if(f)f.value=String(a.fontScale||1);const c=document.getElementById('a11y-contrast');if(c)c.checked=!!a.highContrast;const m=document.getElementById('a11y-motion');if(m)m.checked=!!a.reduceMotion;} function updateAccessibilitySetting(k,v){appState.accessibility={...DEFAULT_STATE.accessibility,...appState.accessibility,[k]:v};saveState();applyAccessibilitySettings();}
     // 視窗載入初始化
     window.addEventListener('DOMContentLoaded', () => {
       initDateDisplay();
       applyTheme(appState.theme);
+      applyAccessibilitySettings();
       renderHomeSummaries();
       renderActivePlugins();
       generateAppleTouchIcon();
