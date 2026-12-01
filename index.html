@@ -1,3298 +1,564 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="家庭管家" />
-  <meta name="theme-color" content="#12131A" />
-  <link rel="manifest" href="./manifest.json" />
-  <title>家庭管家 - Family Butler</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>家庭管家 - Family Butler</title>
+<style>
+  :root {
+    --bg-main: #121318;
+    --bg-card: #1e2028;
+    --bg-pill: #2a2d37;
+    --border-subtle: rgba(255, 255, 255, 0.12);
+    --text-primary: #ffffff;
+    --text-secondary: #a0a6b5;
+    --accent-orange: #ff5a36;
+  }
 
-  <!-- 動態生成 Apple Touch Icon 的佔位標籤 -->
-  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
-  <link id="favicon-icon" rel="icon" type="image/png" href="" />
+  body.bright-mode {
+    --bg-main: #f4f6fa;
+    --bg-card: #ffffff;
+    --bg-pill: #e6e9f0;
+    --border-subtle: rgba(0, 0, 0, 0.1);
+    --text-primary: #1a1c23;
+    --text-secondary: #5a6070;
+  }
 
-  <!-- 載入 Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-  <!-- 載入 EXIF 解析庫（用於讀取相片拍攝地點 GPS 座標） -->
-  <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding-bottom: 96px;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
 
-  <!-- 載入 Google Fonts (Noto Sans TC 繁體中文大字體優化) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  .app-container {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px 16px;
+  }
 
-  <style>
-    /* 全局字體與基礎設定 */
-    * {
-      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      box-sizing: border-box;
-    }
+  /* 1. 頂部導覽列：右側三顆按鈕維持原位、字體放大且絕對不折行 */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0 14px;
+    gap: 8px;
+  }
 
-    body {
-      margin: 0;
-      padding: 0;
-      overflow-x: hidden;
-      transition: background-color 0.35s ease, color 0.35s ease;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: calc(96px + env(safe-area-inset-bottom));
-    }
+  .status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #2ecc71;
+    box-shadow: 0 0 8px rgba(46, 204, 113, 0.6);
+    flex-shrink: 0;
+  }
 
-    /* 主題色彩變數：預設為高對比炫彩深色（最能襯托珊瑚紅管家與高飽和卡片），可一鍵切換為陽光鮮明淺色 */
-    body.theme-dark {
-      background-color: #111218;
-      color: #FFFFFF;
-      --bg-surface: #1E202B;
-      --bg-surface-elevated: #282B3A;
-      --border-subtle: rgba(255, 255, 255, 0.14);
-      --text-muted: #CBD5E1;
-      --pill-bg: #2E3039;
-      --pill-border: #6E717D;
-      --bottom-bar-bg: rgba(26, 28, 37, 0.94);
-    }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
 
-    body.theme-light {
-      background-color: #FFFBEB; /* 溫暖明亮奶油黃底 */
-      color: #111827;
-      --bg-surface: #FFFFFF;
-      --bg-surface-elevated: #FEF3C7;
-      --border-subtle: rgba(17, 24, 39, 0.12);
-      --text-muted: #4B5563;
-      --pill-bg: #2B2D35;
-      --pill-border: #8E929F;
-      --bottom-bar-bg: rgba(255, 255, 255, 0.95);
-    }
+  .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 46px;
+    padding: 0 16px;
+    border-radius: 14px;
+    border: none;
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease;
+  }
 
-    html { font-size: 16px; } body.a11y-high-contrast :focus-visible { outline: 3px solid #FDE047 !important; outline-offset: 2px; } body.a11y-high-contrast { --text-muted: #fff; } body.a11y-reduce-motion *, body.a11y-reduce-motion *::before, body.a11y-reduce-motion *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-    /* 還原圖片中的「家庭管家」膠囊標題框 */
-    .butler-header-pill {
-      background: linear-gradient(180deg, #3D3F47 0%, #2C2E35 100%);
-      border: 2.5px solid #8A8D98;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-    }
+  .action-btn:active {
+    transform: scale(0.96);
+  }
 
-    /* 珊瑚紅圓角方塊吉祥物動畫 */
-    @keyframes mascotFloat {
-      0%, 100% {
-        transform: rotate(-11deg) translateY(0px) scale(1);
-      }
-      50% {
-        transform: rotate(-8deg) translateY(-7px) scale(1.03);
-      }
-    }
+  .btn-bright {
+    background: linear-gradient(135deg, #f39c12, #e67e22);
+  }
 
-    @keyframes mascotTalk {
-      0%, 100% {
-        transform: rotate(-10deg) scale(1);
-      }
-      25% {
-        transform: rotate(-5deg) scale(1.08, 0.95);
-      }
-      50% {
-        transform: rotate(-14deg) scale(0.96, 1.07);
-      }
-      75% {
-        transform: rotate(-7deg) scale(1.05, 0.97);
-      }
-    }
+  .btn-extend {
+    background: linear-gradient(135deg, #9b59b6, #8e44ad);
+  }
 
-    @keyframes eyeBlink {
-      0%, 92%, 100% {
-        transform: scaleY(1);
-      }
-      95% {
-        transform: scaleY(0.1);
-      }
-    }
+  .btn-help {
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3498db, #2980b9);
+    font-size: 20px;
+    font-weight: 800;
+  }
 
-    .mascot-body {
-      animation: mascotFloat 3.6s ease-in-out infinite;
-      transform-origin: center center;
-      filter: drop-shadow(0 14px 28px rgba(255, 59, 48, 0.45));
-      transition: filter 0.3s ease;
-    }
+  /* 2. 主標題與移至下方的日期 */
+  .header-block {
+    text-align: center;
+    margin-bottom: 18px;
+  }
 
-    .mascot-body.talking {
-      animation: mascotTalk 0.55s ease-in-out infinite;
-      filter: drop-shadow(0 16px 34px rgba(255, 214, 10, 0.65));
-    }
+  .title-pill {
+    display: block;
+    width: 100%;
+    padding: 14px 20px;
+    background-color: var(--bg-pill);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 999px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--text-primary);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  }
 
-    .mascot-eye {
-      transform-origin: center center;
-      animation: eyeBlink 4.5s infinite;
-    }
+  .date-subtitle {
+    margin-top: 10px;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
 
-    /* 底部聲波跳動動畫 */
-    @keyframes waveBar {
-      0%, 100% { height: 6px; }
-      50% { height: 20px; }
-    }
+  /* 3. 中央管家角色 */
+  .avatar-wrapper {
+    display: flex;
+    justify-content: center;
+    margin: 14px 0 18px;
+  }
 
-    .wave-active span:nth-child(1) { animation: waveBar 0.5s infinite 0.0s; }
-    .wave-active span:nth-child(2) { animation: waveBar 0.5s infinite 0.1s; }
-    .wave-active span:nth-child(3) { animation: waveBar 0.5s infinite 0.2s; }
-    .wave-active span:nth-child(4) { animation: waveBar 0.5s infinite 0.15s; }
-    .wave-active span:nth-child(5) { animation: waveBar 0.5s infinite 0.05s; }
+  .butler-avatar {
+    width: 108px;
+    height: 108px;
+    border-radius: 28px;
+    background: radial-gradient(circle at 30% 30%, #ff6b4a, #d9381e);
+    box-shadow: 0 0 36px rgba(255, 90, 54, 0.45), inset 0 4px 8px rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    transform: rotate(-6deg);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
 
-    /* 隱藏捲軸但保留滾動功能 */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+  .butler-avatar:active {
+    transform: rotate(-6deg) scale(0.94);
+  }
 
-    /* 彈窗進場動畫 */
-    @keyframes popUp {
-      from {
-        opacity: 0;
-        transform: translateY(24px) scale(0.96);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    .animate-popup {
-      animation: popUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
+  .butler-eye {
+    width: 13px;
+    height: 30px;
+    background-color: #16171d;
+    border-radius: 8px;
+  }
 
-    /* 統一表單輸入框與日期時間在 iPhone 上的高度、寬度與大字體 */
-    .schedule-field {
-      display: block;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      height: 54px;
-      padding: 0 1rem;
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 50px;
-      box-sizing: border-box;
-      -webkit-appearance: none;
-      appearance: none;
-    }
+  /* 4. 管家播報框 */
+  .broadcast-box {
+    background-color: var(--bg-card);
+    border: 1.5px solid rgba(255, 90, 54, 0.45);
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
 
-    .schedule-datetime-input::-webkit-date-and-time-value {
-      text-align: left;
-      margin: 0;
-      padding: 0;
-    }
-  </style>
+  .broadcast-badge {
+    background-color: var(--accent-orange);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .broadcast-text {
+    font-size: 19px;
+    line-height: 1.5;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  /* 5. 區塊標題列（省略多餘副標題，大字單行顯示） */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 22px 0 12px;
+    gap: 8px;
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .manage-link {
+    font-size: 17px;
+    font-weight: 600;
+    color: #c58af9;
+    text-decoration: underline;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* 6. 已啟用家庭功能：上下兩段式（緊湊橫幅型）卡片 */
+  .feature-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .compact-banner-card {
+    border-radius: 20px;
+    padding: 16px 18px;
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease;
+  }
+
+  .compact-banner-card:active {
+    transform: scale(0.98);
+  }
+
+  .card-blue {
+    background: linear-gradient(135deg, #5691c8, #457fca);
+  }
+
+  .card-purple {
+    background: linear-gradient(135deg, #c4459c, #7b4397);
+  }
+
+  /* 上段：圖示 + 單行大標題 + 右側箭頭 */
+  .banner-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .banner-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .banner-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .banner-title {
+    font-size: 21px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .banner-arrow {
+    font-size: 22px;
+    font-weight: 700;
+    opacity: 0.85;
+    flex-shrink: 0;
+  }
+
+  /* 下段：數據徽章 + 單行說明 */
+  .banner-bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+  }
+
+  .banner-badge {
+    background: rgba(0, 0, 0, 0.24);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .banner-desc {
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 7. 核心家庭功能區（同採緊湊橫幅設計） */
+  .core-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .core-card {
+    background-color: var(--bg-card);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 18px;
+    padding: 15px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+
+  .core-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .core-icon {
+    font-size: 24px;
+  }
+
+  .core-name {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .core-arrow {
+    font-size: 20px;
+    color: var(--text-secondary);
+  }
+
+  /* 8. 底部固定輸入列 */
+  .bottom-input-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: var(--bg-main);
+    padding: 10px 14px 18px;
+    border-top: 1px solid var(--border-subtle);
+    z-index: 100;
+  }
+
+  .input-pill {
+    max-width: 480px;
+    margin: 0 auto;
+    height: 56px;
+    background-color: var(--bg-pill);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px 0 16px;
+    gap: 10px;
+  }
+
+  .input-plus {
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: none;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .voice-input {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-size: 18px;
+    outline: none;
+    min-width: 0;
+  }
+
+  .voice-input::placeholder {
+    color: var(--text-secondary);
+  }
+
+  .mic-btn {
+    background: none;
+    border: none;
+    font-size: 22px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+
+  .wave-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background-color: #ffffff;
+    color: #121318;
+    border: none;
+    font-size: 18px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+</style>
 </head>
-<body class="theme-dark">
+<body>
 
-  <!-- 頂部功能導覽列（日期、主題切換、擴充中心、iPhone安裝教學） -->
-  <header class="sticky top-0 z-30 px-4 pt-3 pb-2 backdrop-blur-md bg-opacity-80 flex items-center justify-between border-b border-white/10" style="background-color: var(--bottom-bar-bg);">
-    <div class="flex items-center gap-2">
-      <span class="inline-block w-3.5 h-3.5 rounded-full bg-[#10B981] animate-pulse"></span>
-      <span id="today-date" class="text-base sm:text-lg font-bold tracking-wide">載入日期中...</span>
-    </div>
-
-    <div class="flex items-center gap-2">
-      <!-- 主題切換按鈕（高彩暗黑 / 陽光鮮亮） -->
-      <button id="theme-toggle-btn" onclick="toggleTheme()" aria-label="切換色彩模式"
-        class="px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md active:scale-95 transition">
-        <span id="theme-icon">☀️</span>
-        <span id="theme-label">亮彩</span>
-      </button>
-
-      <!-- 未來擴充中心按鈕 -->
-      <button onclick="openModal('extensions-modal')"
-        class="px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-white shadow-md active:scale-95 transition">
-        <span>🧩</span>
-        <span>擴充</span>
-      </button>
-
-      <!-- iPhone 加入主畫面教學按鈕 (?) -->
-      <button onclick="openModal('ios-guide-modal')" aria-label="iPhone安裝教學"
-        class="w-10 h-10 rounded-2xl font-black text-lg flex items-center justify-center bg-[#0EA5E9] text-white shadow-md active:scale-95 transition">
-        ?
-      </button>
+<div class="app-container">
+  <!-- 頂部導覽列：按鈕維持原位、字體放大且單行不折行 -->
+  <header class="top-bar">
+    <span class="status-dot" title="系統連線正常"></span>
+    <div class="top-actions">
+      <button class="action-btn btn-bright" onclick="toggleTheme()">☀️ 亮彩</button>
+      <button class="action-btn btn-extend" onclick="alert('開啟擴充模組中心')">🧩 擴充</button>
+      <button class="action-btn btn-help" onclick="alert('家庭管家使用說明')">?</button>
     </div>
   </header>
 
-  <!-- 主畫面內容容器 -->
-  <main class="max-w-xl mx-auto px-4 pt-4 pb-6 space-y-6">
+  <!-- 家庭管家主標題 + 移至下方的日期 -->
+  <section class="header-block">
+    <div class="title-pill">家庭管家</div>
+    <div class="date-subtitle" id="currentDate">12月1日 週二</div>
+  </section>
 
-    <!-- 1. 經典「家庭管家」膠囊標題 + 珊瑚紅吉祥物互動區 -->
-    <section class="flex flex-col items-center text-center pt-1">
-      <!-- 還原圖片的「家庭管家」大膠囊標題 -->
-      <div class="butler-header-pill w-full max-w-sm py-3.5 px-8 rounded-full mb-5 flex items-center justify-center">
-        <h1 class="text-3xl sm:text-4xl font-black tracking-[0.18em] text-white drop-shadow">
-          家庭管家
-        </h1>
-      </div>
-
-      <!-- 珊瑚紅圓角方塊吉祥物 SVG（點擊可互動說話） -->
-      <div onclick="pokeMascot()" role="button" tabindex="0" aria-label="點擊家庭管家"
-        class="relative cursor-pointer my-1 active:scale-95 transition-transform">
-        <!-- 背景柔和光暈 -->
-        <div class="absolute inset-0 rounded-full blur-2xl opacity-45 bg-gradient-to-tr from-[#FF3B30] via-[#FF9500] to-[#FF2D55] scale-110"></div>
-        
-        <svg id="mascot-svg" class="mascot-body w-36 h-36 sm:w-44 sm:h-44 relative z-10" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- 珊瑚紅微胖圓角方塊身體 -->
-          <rect x="22" y="22" width="156" height="156" rx="54" fill="url(#coralGradient)" />
-          <!-- 頂部高光反光讓質感更Q彈 -->
-          <path d="M55 40 C85 32, 115 32, 145 40" stroke="rgba(255,255,255,0.38)" stroke-width="8" stroke-linecap="round" />
-          <!-- 左眼：垂直黑色膠囊 -->
-          <rect class="mascot-eye" x="70" y="76" width="18" height="44" rx="9" fill="#141416" />
-          <!-- 右眼：垂直黑色膠囊 -->
-          <rect class="mascot-eye" x="112" y="76" width="18" height="44" rx="9" fill="#141416" />
-          <defs>
-            <linearGradient id="coralGradient" x1="25" y1="20" x2="175" y2="180" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FF5247" />
-              <stop offset="55%" stop-color="#FF3B30" />
-              <stop offset="100%" stop-color="#E0241A" />
-            </linearGradient>
-          </defs>
-        </svg>
-      </div>
-
-      <!-- 管家即時對話氣泡（大字體、高對比） -->
-      <div class="mt-4 w-full rounded-3xl p-4 border-2 border-[#FF3B30]/50 shadow-lg relative transition-all"
-        style="background-color: var(--bg-surface);">
-        <div class="flex items-start gap-3 text-left">
-          <span class="px-2.5 py-1 rounded-xl text-xs font-black bg-[#FF3B30] text-white shrink-0 mt-0.5">
-            管家播報
-          </span>
-          <p id="mascot-speech" class="text-lg sm:text-xl font-bold leading-snug">
-            早安！今天家裡一切順利。點我說話，或在下方輸入「買牛奶 50元」、「提醒明天繳電費」交給我處理！
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. 四大核心功能模組卡片（超大按鈕、單行清晰資訊、高飽和度色彩） -->
-    <section class="space-y-4">
-      <div class="flex items-center justify-between px-1">
-        <h2 class="text-xl font-black tracking-wide flex items-center gap-2">
-          <span class="text-2xl">🏠</span> 核心家庭功能
-        </h2>
-        <span class="text-sm font-bold px-3 py-1 rounded-full bg-[#10B981]/20 text-[#10B981]">
-          點擊卡片開啟管理
-        </span>
-      </div>
-
-      <!-- 模組 1：採買與庫存 (翡翠綠 Emerald) -->
-      <div onclick="openModule('shopping')" role="button" tabindex="0"
-        class="rounded-3xl p-5 bg-gradient-to-r from-[#059669] to-[#10B981] text-white shadow-lg shadow-emerald-900/30 border border-white/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3.5">
-        <div class="flex items-center gap-4 min-w-0">
-          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
-            🛒
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-xl sm:text-2xl font-black tracking-wide truncate">採買與庫存</h3>
-            <p id="summary-shopping" class="text-base sm:text-lg font-bold text-emerald-50 truncate mt-0.5">
-              待買 3 項：鮮奶、雞蛋、衛生紙
-            </p>
-          </div>
-        </div>
-        <div class="w-11 h-11 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
-          ➔
-        </div>
-      </div>
-
-      <div onclick="openModule('inventory')" role="button" tabindex="0"
-        class="rounded-3xl p-5 bg-gradient-to-r from-[#0F766E] to-[#14B8A6] text-white shadow-lg shadow-teal-900/30 border border-white/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3.5">
-        <div class="flex items-center gap-4 min-w-0">
-          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">🥬</div>
-          <div class="min-w-0">
-            <h3 class="text-xl sm:text-2xl font-black tracking-wide truncate">食材庫存與效期</h3>
-            <p id="summary-inventory" class="text-base sm:text-lg font-bold text-teal-50 truncate mt-0.5">查看家中食材存量</p>
-          </div>
-        </div>
-        <div class="w-11 h-11 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">➔</div>
-      </div>
-
-      <!-- 模組 2：家庭行事曆與提醒 (陽光亮橘黃 Amber/Orange) -->
-      <div onclick="openModule('schedule')" role="button" tabindex="0"
-        class="rounded-3xl p-5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-lg shadow-orange-900/30 border border-white/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3.5">
-        <div class="flex items-center gap-4 min-w-0">
-          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
-            📅
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-xl sm:text-2xl font-black tracking-wide truncate">家庭行事曆與提醒</h3>
-            <p id="summary-schedule" class="text-base sm:text-lg font-bold text-amber-50 truncate mt-0.5">
-              近期 2 項：週三 16:30 接小孩放學
-            </p>
-          </div>
-        </div>
-        <div class="w-11 h-11 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
-          ➔
-        </div>
-      </div>
-
-      <!-- 模組 3：家庭帳本與預算 (電光藍 Electric Blue) -->
-      <div onclick="openModule('expenses')" role="button" tabindex="0"
-        class="rounded-3xl p-5 bg-gradient-to-r from-[#2563EB] to-[#06B6D4] text-white shadow-lg shadow-blue-900/30 border border-white/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3.5">
-        <div class="flex items-center gap-4 min-w-0">
-          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
-            💰
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-xl sm:text-2xl font-black tracking-wide truncate">家庭帳本與預算</h3>
-            <p id="summary-expenses" class="text-base sm:text-lg font-bold text-sky-50 truncate mt-0.5">
-              本月累計支出：NT$ 4,850
-            </p>
-          </div>
-        </div>
-        <div class="w-11 h-11 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
-          ➔
-        </div>
-      </div>
-
-      <!-- 模組 4：常用聯絡與緊急資訊 (皇家紫粉 Royal Purple / Rose) -->
-      <div onclick="openModule('contacts')" role="button" tabindex="0"
-        class="rounded-3xl p-5 bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white shadow-lg shadow-purple-900/30 border border-white/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-3.5">
-        <div class="flex items-center gap-4 min-w-0">
-          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0">
-            📞
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-xl sm:text-2xl font-black tracking-wide truncate">常用聯絡與一鍵導航</h3>
-            <p id="summary-contacts" class="text-base sm:text-lg font-bold text-pink-50 truncate mt-0.5">
-              一鍵撥號與導航：爸爸、媽媽、家庭醫師
-            </p>
-          </div>
-        </div>
-        <div class="w-11 h-11 rounded-full bg-white/25 flex items-center justify-center text-xl font-black shrink-0">
-          ➔
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. 已啟用的擴充模組動態插槽區（由「擴充中心」一鍵開關） -->
-    <section id="active-plugins-section" class="space-y-4 hidden">
-      <div class="flex items-center justify-between px-1 pt-2">
-        <h2 class="text-xl font-black tracking-wide flex items-center gap-2">
-          <span class="text-2xl">✨</span> 已啟用家庭功能
-        </h2>
-        <button onclick="openModal('extensions-modal')" class="text-sm font-bold text-[#F472B6] underline">
-          管理模組
-        </button>
-      </div>
-      <div id="active-plugins-container" class="space-y-3">
-        <!-- 動態插入已啟用的未來擴充功能卡片 -->
-      </div>
-    </section>
-
-  </main>
-
-  <!-- 底部專屬互動列（還原圖片底部設計：+ 按鈕、文字輸入框、麥克風語音、白色聲波圓鈕） -->
-  <footer class="fixed bottom-0 left-0 right-0 z-40 px-3 pt-2 pb-3 backdrop-blur-xl border-t border-white/10"
-    style="background-color: var(--bottom-bar-bg); padding-bottom: calc(12px + env(safe-area-inset-bottom));">
-    <div class="max-w-xl mx-auto flex items-center gap-2 bg-[#262833] border-2 border-[#4B4E5E] rounded-full p-1.5 shadow-2xl">
-      
-      <!-- 左側「+」快速新增選單鈕 -->
-      <button onclick="openModal('quick-add-modal')" aria-label="快速新增項目"
-        class="w-11 h-11 rounded-full bg-[#383B4A] hover:bg-[#4A4E61] text-white text-2xl font-bold flex items-center justify-center shrink-0 active:scale-90 transition">
-        +
-      </button>
-
-      <!-- 中間指令輸入框 -->
-      <input id="butler-input" type="text" placeholder="直接說或打字：買牛奶、午餐150元"
-        onkeydown="if(event.key === 'Enter') handleCommandSubmit()"
-        class="w-full bg-transparent text-white placeholder-gray-400 text-base sm:text-lg font-medium px-2 focus:outline-none" />
-
-      <!-- 麥克風語音辨識鈕 -->
-      <button id="mic-btn" onclick="toggleVoiceInput()" aria-label="語音輸入"
-        class="w-10 h-10 rounded-full text-gray-300 hover:text-white flex items-center justify-center shrink-0 active:scale-90 transition">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-        </svg>
-      </button>
-
-      <!-- 右側白色聲波觸發圓鈕（還原圖片右下角白色聲波按鈕） -->
-      <button id="wave-btn" onclick="handleCommandSubmit()" aria-label="送出或啟動管家對話"
-        class="w-11 h-11 rounded-full bg-white text-[#14151C] flex items-center justify-center gap-[2.5px] shrink-0 shadow-md active:scale-90 transition">
-        <span class="w-[3px] h-2.5 bg-[#14151C] rounded-full"></span>
-        <span class="w-[3px] h-4 bg-[#14151C] rounded-full"></span>
-        <span class="w-[3px] h-5 bg-[#FF3B30] rounded-full"></span>
-        <span class="w-[3px] h-4 bg-[#14151C] rounded-full"></span>
-        <span class="w-[3px] h-2.5 bg-[#14151C] rounded-full"></span>
-      </button>
-    </div>
-  </footer>
-
-  <!-- ==================== 互動抽屜與彈窗區塊 ==================== -->
-
-  <!-- A. 四大模組詳細操作彈窗 -->
-  <div id="module-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[88vh] flex flex-col shadow-2xl border border-white/15"
-      style="background-color: var(--bg-surface);">
-      <!-- 彈窗標題列 -->
-      <div class="flex items-center justify-between pb-4 border-b border-white/10">
-        <div class="flex items-center gap-3 min-w-0">
-          <span id="modal-module-icon" class="text-3xl shrink-0">🛒</span>
-          <h3 id="modal-module-title" class="text-xl sm:text-2xl font-black truncate">模組名稱</h3>
-        </div>
-        <button onclick="closeModal('module-modal')"
-          class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-xl font-black flex items-center justify-center shrink-0">
-          ✕
-        </button>
-      </div>
-
-      <!-- 動態模組內容區 -->
-      <div id="modal-module-body" class="py-4 overflow-y-auto space-y-4 flex-1 no-scrollbar">
-        <!-- 由 JS 根據點選模組渲染 -->
-      </div>
+  <!-- 管家角色圖示 -->
+  <div class="avatar-wrapper">
+    <div class="butler-avatar" onclick="alert('請說話，我在聽！')">
+      <div class="butler-eye"></div>
+      <div class="butler-eye"></div>
     </div>
   </div>
 
-  <!-- B. 未來擴充模組中心 & 資料備份中心 -->
-  <div id="extensions-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 max-h-[90vh] flex flex-col shadow-2xl border border-white/15"
-      style="background-color: var(--bg-surface);">
-      <div class="flex items-center justify-between pb-4 border-b border-white/10">
-        <div>
-          <h3 class="text-2xl font-black flex items-center gap-2">
-            <span>🧩</span> 功能管理
-          </h3>
-          <p class="text-sm mt-1" style="color: var(--text-muted);">開啟家庭功能、管理已啟用項目，資料會保留在這台裝置</p>
-        </div>
-        <button onclick="closeModal('extensions-modal')"
-          class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
-          ✕
-        </button>
-      </div>
+  <!-- 管家播報 -->
+  <section class="broadcast-box">
+    <span class="broadcast-badge">管家播報</span>
+    <p class="broadcast-text">
+      早安！今天家裡一切順利。點我說話，或在下方輸入「買牛奶 50 元」、「提醒明天繳電費」交給我處理！
+    </p>
+  </section>
 
-      <div class="py-4 overflow-y-auto space-y-4 flex-1 no-scrollbar">
-        <!-- 擴充模組開關列表 -->
-        <div id="plugin-toggles-list" class="space-y-3">
-          <!-- JS 動態生成 -->
-        </div>
-
-        <section class="p-4 rounded-2xl border border-amber-300/50 bg-amber-500/10 space-y-3"><h4 class="text-lg font-black">👓 長輩友善顯示</h4><label class="block text-base font-bold">字體大小<select id="a11y-font-scale" onchange="updateAccessibilitySetting('fontScale',Number(this.value))" class="mt-1 w-full p-3 rounded-xl bg-slate-900 text-white"><option value="1">標準</option><option value="1.125">加大（推薦長輩）</option><option value="1.25">特大</option><option value="1.375">最大</option></select></label><label class="flex gap-3 items-center text-base"><input id="a11y-contrast" type="checkbox" onchange="updateAccessibilitySetting('highContrast',this.checked)" class="w-6 h-6">提高對比</label><label class="flex gap-3 items-center text-base"><input id="a11y-motion" type="checkbox" onchange="updateAccessibilitySetting('reduceMotion',this.checked)" class="w-6 h-6">減少動畫</label></section>
-        <!-- 資料持久化與備份區（防止 iPhone 清除瀏覽器快取遺失資料） -->
-        <div class="mt-6 p-4 rounded-2xl border border-white/15 bg-white/5 space-y-3">
-          <h4 class="text-lg font-black flex items-center gap-2">
-            <span>💾</span> 資料備份與還原
-          </h4>
-          <p class="text-sm leading-relaxed" style="color: var(--text-muted);">
-            所有紀錄均安全儲存在您的手機本地端。您可隨時匯出備份碼保存到「iPhone 備忘錄」或 LINE 群組中。
-          </p>
-          <div class="grid grid-cols-2 gap-3 pt-1">
-            <button onclick="exportBackupData()"
-              class="py-3 px-4 rounded-2xl font-bold text-base bg-[#10B981] text-white shadow active:scale-95 transition">
-              下載備份檔
-            </button>
-            <button onclick="promptImportBackup()"
-              class="py-3 px-4 rounded-2xl font-bold text-base bg-[#3B82F6] text-white shadow active:scale-95 transition">
-              貼上備份碼
-            </button>
-          </div>
-          <!-- 匯入貼上區塊（預設隱藏） -->
-          <div id="import-box" class="hidden space-y-2 pt-2">
-            <textarea id="import-textarea" rows="3" placeholder="請在此貼上先前複製的 JSON 備份碼..."
-              class="w-full p-3 rounded-xl bg-black/40 border border-white/20 text-sm text-white focus:outline-none"></textarea>
-            <button onclick="executeImportBackup()"
-              class="w-full py-2.5 rounded-xl font-bold bg-[#F59E0B] text-white">
-              確認還原資料
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+  <!-- 已啟用家庭功能：上下兩段式（緊湊橫幅型） -->
+  <div class="section-header">
+    <h2 class="section-title">✨ 已啟用家庭功能</h2>
+    <span class="manage-link" onclick="alert('進入模組管理')">管理模組</span>
   </div>
 
-  <!-- C. 快速新增選單彈窗（點擊底部 + 號開啟） -->
-  <div id="quick-add-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/15"
-      style="background-color: var(--bg-surface);">
-      <div class="flex items-center justify-between pb-4 border-b border-white/10">
-        <h3 class="text-2xl font-black">➕ 快速新增家庭事項</h3>
-        <button onclick="closeModal('quick-add-modal')"
-          class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
-          ✕
-        </button>
+  <section class="feature-list">
+    <!-- 卡片 1：用藥提醒 -->
+    <div class="compact-banner-card card-blue" onclick="alert('開啟：長輩與孩童用藥提醒')">
+      <div class="banner-top">
+        <div class="banner-title-group">
+          <div class="banner-icon">💊</div>
+          <div class="banner-title">長輩與孩童用藥提醒</div>
+        </div>
+        <span class="banner-arrow">›</span>
       </div>
-      <div class="grid grid-cols-2 gap-3.5 py-5">
-        <button onclick="closeModal('quick-add-modal'); openModule('shopping');"
-          class="p-4 rounded-2xl bg-[#10B981] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
-          <span class="text-3xl">🛒</span>
-          <span>新增採買清單</span>
-        </button>
-        <button onclick="closeModal('quick-add-modal'); openModule('schedule');"
-          class="p-4 rounded-2xl bg-[#F59E0B] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
-          <span class="text-3xl">📅</span>
-          <span>新增家庭提醒</span>
-        </button>
-        <button onclick="closeModal('quick-add-modal'); openModule('expenses');"
-          class="p-4 rounded-2xl bg-[#2563EB] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
-          <span class="text-3xl">💰</span>
-          <span>記一筆花費</span>
-        </button>
-        <button onclick="closeModal('quick-add-modal'); openModule('contacts');"
-          class="p-4 rounded-2xl bg-[#EC4899] text-white font-black text-lg flex flex-col items-center gap-2 shadow-lg active:scale-95 transition">
-          <span class="text-3xl">📞</span>
-          <span>新增家人聯絡</span>
-        </button>
+      <div class="banner-bottom">
+        <span class="banner-badge">已記錄 1 種用藥</span>
+        <span class="banner-desc">每日早晚用藥與服用紀錄</span>
       </div>
     </div>
-  </div>
 
-  <!-- D. iPhone 加入主畫面安裝教學彈窗 -->
-  <div id="ios-guide-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="animate-popup w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/15"
-      style="background-color: var(--bg-surface);">
-      <div class="flex items-center justify-between pb-4 border-b border-white/10">
-        <h3 class="text-2xl font-black flex items-center gap-2">
-          <span>📱</span> 把「家庭管家」裝進 iPhone 桌面
-        </h3>
-        <button onclick="closeModal('ios-guide-modal')"
-          class="w-10 h-10 rounded-full bg-white/15 text-xl font-black flex items-center justify-center">
-          ✕
-        </button>
+    <!-- 卡片 2：卡拉OK歌本 -->
+    <div class="compact-banner-card card-purple" onclick="alert('開啟：我的卡拉OK歌本')">
+      <div class="banner-top">
+        <div class="banner-title-group">
+          <div class="banner-icon">🎤</div>
+          <div class="banner-title">我的卡拉OK歌本</div>
+        </div>
+        <span class="banner-arrow">›</span>
       </div>
-      <div class="py-5 space-y-4 text-base sm:text-lg leading-relaxed">
-        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/10">
-          <span class="w-10 h-10 rounded-full bg-[#FF3B30] text-white font-black flex items-center justify-center shrink-0">1</span>
-          <p class="font-bold">使用 iPhone 的 <strong>Safari 瀏覽器</strong>開啟此網頁。</p>
-        </div>
-        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/10">
-          <span class="w-10 h-10 rounded-full bg-[#F59E0B] text-white font-black flex items-center justify-center shrink-0">2</span>
-          <p class="font-bold">點擊螢幕最下方正中央的 <strong>「分享按鈕」</strong>（方框向上箭頭圖示 ⬆️）。</p>
-        </div>
-        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/10">
-          <span class="w-10 h-10 rounded-full bg-[#10B981] text-white font-black flex items-center justify-center shrink-0">3</span>
-          <p class="font-bold">往下滑動選單，點擊 <strong>「加入主畫面」</strong>，可愛的珊瑚紅家庭管家 App 圖示就會出現在您的手機桌面囉！</p>
-        </div>
+      <div class="banner-bottom">
+        <span class="banner-badge">共收錄 15 首拿手歌</span>
+        <span class="banner-desc">拿手歌單、升調與快速找歌</span>
       </div>
-      <button onclick="closeModal('ios-guide-modal')"
-        class="w-full py-3.5 rounded-2xl font-black text-lg bg-gradient-to-r from-[#FF3B30] to-[#FF9500] text-white shadow-lg">
-        我知道了！
-      </button>
     </div>
+  </section>
+
+  <!-- 核心家庭功能（省略副標題，大字單行顯示） -->
+  <div class="section-header">
+    <h2 class="section-title">🏠 核心家庭功能</h2>
   </div>
 
-  <!-- E. 全域無干擾通知吐司 (Toast Message Box，取代 alert) -->
-  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300">
-    <div id="toast-text" class="w-[calc(100vw-2rem)] max-w-lg px-5 py-4 rounded-2xl bg-[#10B981] text-white font-black text-lg leading-relaxed text-center shadow-2xl border border-white/25 whitespace-normal">
-      操作成功！
-    </div>
-  </div>
-
-  <!-- F. 住處相片大圖預覽燈箱 -->
-  <div id="photo-preview-modal" onclick="closeModal('photo-preview-modal')" class="fixed inset-0 z-[75] hidden bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="w-full max-w-md rounded-3xl overflow-hidden bg-[#1E202B] border border-white/20 shadow-2xl">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
-        <h4 id="photo-preview-title" class="text-lg font-black text-white truncate">住處地標相片</h4>
-        <button onclick="closeModal('photo-preview-modal')" class="w-9 h-9 rounded-full bg-white/15 text-white font-black">✕</button>
+  <section class="core-grid">
+    <div class="core-card" onclick="alert('開啟家庭記帳本')">
+      <div class="core-left">
+        <span class="core-icon">💰</span>
+        <span class="core-name">家庭記帳與開銷</span>
       </div>
-      <img id="photo-preview-img" src="" alt="住處地標相片" class="w-full max-h-[65vh] object-contain bg-black" />
-      <p id="photo-preview-note" class="p-4 text-base font-bold text-slate-200"></p>
+      <span class="core-arrow">›</span>
     </div>
-  </div>
-
-  <!-- 到時提醒確認視窗：需要使用者按「確定」才會關閉 -->
-  <div id="schedule-reminder-dialog" class="fixed inset-0 z-[80] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-5" role="alertdialog" aria-modal="true" aria-labelledby="schedule-reminder-title" aria-describedby="schedule-reminder-body">
-    <div class="w-full max-w-sm rounded-3xl p-6 border-2 border-amber-400 bg-[#1E202B] shadow-2xl space-y-4">
-      <h2 id="schedule-reminder-title" class="text-2xl font-black text-white">⏰ 家庭提醒</h2>
-      <p id="schedule-reminder-body" class="text-xl leading-relaxed font-bold text-white break-words"></p>
-      <button id="schedule-reminder-confirm" onclick="confirmScheduleReminder()" class="w-full py-4 rounded-2xl bg-amber-400 text-slate-950 text-xl font-black">確定</button>
+    <div class="core-card" onclick="alert('開啟生活提醒事項')">
+      <div class="core-left">
+        <span class="core-icon">⏰</span>
+        <span class="core-name">生活繳費與提醒</span>
+      </div>
+      <span class="core-arrow">›</span>
     </div>
+  </section>
+</div>
+
+<!-- 底部固定輸入列 -->
+<div class="bottom-input-bar">
+  <div class="input-pill">
+    <button class="input-plus" onclick="alert('新增項目')">+</button>
+    <input type="text" class="voice-input" placeholder="直接說或打字：買牛奶 50 元">
+    <button class="mic-btn" title="語音輸入">🎙️</button>
+    <button class="wave-btn" title="語音對話">|||</button>
   </div>
+</div>
 
-  <script>
-    /**
-     * ============================================================================
-     * 家庭管家 (Family Butler) 模組化狀態與核心架構
-     * 採用單一狀態樹 (AppState) + LocalStorage 自動持久化 + 可擴充外掛插槽設計
-     * ============================================================================
-     */
+<script>
+  function toggleTheme() {
+    document.body.classList.toggle('bright-mode');
+  }
+</script>
 
-    const STORAGE_KEY = 'family_butler_v1_state';
-
-    // 預設初始資料（讓初次開啟就有豐富實用的家庭範例）
-    const DEFAULT_STATE = {
-      theme: 'dark', // 'dark' 或 'light'
-      navApp: 'apple', // 'apple' (Apple 地圖) 或 'google' (Google 地圖)
-      callApp: 'phone', // 'phone' (一般電話) 或 'line' (LINE 通話)
-      accessibility: { fontScale: 1.125, highContrast: false, reduceMotion: false },
-      monthlyBudgets: {},
-      inventory: [],
-      shopping: [
-        { id: 1, text: '全脂鮮奶 2 瓶', category: '生鮮', done: false },
-        { id: 2, text: '有機洗選雞蛋', category: '生鮮', done: false },
-        { id: 3, text: '抽取式衛生紙一串', category: '日用', done: false },
-        { id: 4, text: '特級橄欖油', category: '調味', done: true }
-      ],
-      schedule: [
-        { id: 1, title: '接小寶安親班放學', time: '週三 16:30', tag: '接送' },
-        { id: 2, title: '繳交本月水電瓦斯費', time: '週五 12:00', tag: '帳單' },
-        { id: 3, title: '全家周末聚餐訂位', time: '週六 18:00', tag: '家庭' }
-      ],
-      expenses: [
-        { id: 1, item: '全聯生鮮採買', amount: 1250, category: '餐飲日用', date: localDateKey(), dateISO: localDateKey() },
-        { id: 2, item: '中華電信網路費', amount: 999, category: '家庭帳單', date: localDateKey(new Date(Date.now() - 86400000)), dateISO: localDateKey(new Date(Date.now() - 86400000)) },
-        { id: 3, item: '小朋友文具與繪本', amount: 680, category: '教育育樂', date: localDateKey(new Date(Date.now() - 3 * 86400000)), dateISO: localDateKey(new Date(Date.now() - 3 * 86400000)) },
-        { id: 4, item: '週末加油費用', amount: 1921, category: '交通出行', date: localDateKey(new Date(Date.now() - 4 * 86400000)), dateISO: localDateKey(new Date(Date.now() - 4 * 86400000)) }
-      ],
-      contacts: [
-        { id: 1, name: '爸爸手機', role: '緊急聯絡人', phone: '0912345678', lineId: '', color: 'from-[#2563EB] to-[#3B82F6]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
-        { id: 2, name: '媽媽手機', role: '緊急聯絡人', phone: '0923456789', lineId: '', color: 'from-[#EC4899] to-[#F43F5E]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
-        { id: 3, name: '慈濟家庭醫師診所', role: '常去診所', phone: '0223456789', lineId: '', color: 'from-[#10B981] to-[#059669]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' },
-        { id: 4, name: '119 緊急救護', role: '緊急救援', phone: '119', lineId: '', color: 'from-[#FF3B30] to-[#DC2626]', address: '', lat: null, lng: null, locationMethod: '', locationUpdatedAt: '', landmarkNote: '', photoThumb: '' }
-      ],
-      // 家庭功能開關與各功能專屬資料
-      plugins: {
-        medication: {
-          enabled: false,
-          title: '長輩與孩童用藥提醒',
-          icon: '💊',
-          color: 'from-[#06B6D4] to-[#0284C7]',
-          desc: '由家人記錄藥品、服用時間與每日服用狀態',
-          medications: []
-        },
-        utilities: {
-          enabled: false,
-          title: '家庭帳單與繳費',
-          icon: '⚡',
-          color: 'from-[#EAB308] to-[#D97706]',
-          desc: '追蹤金額、到期日、繳費狀態與週期帳單',
-          bills: []
-        },
-        travel: {
-          enabled: false,
-          title: '家族旅遊與行李打包清單',
-          icon: '🧳',
-          color: 'from-[#8B5CF6] to-[#6D28D9]',
-          desc: '建立旅程、分配行李項目並勾選打包進度',
-          trips: []
-        },
-        mealplan: {
-          enabled: false,
-          title: '今日晚餐菜單與食譜靈感',
-          icon: '🍲',
-          color: 'from-[#F43F5E] to-[#E11D48]',
-          desc: '安排每日菜單，食材可直接加入採買清單',
-          meals: []
-        },
-        karaoke: {
-          enabled: true,
-          title: '我的卡拉OK歌本',
-          icon: '🎤',
-          color: 'from-[#EC4899] to-[#8B5CF6]',
-          desc: '記錄拿手歌單、副歌提示、歌名字數與升降 Key，包廂秒點歌',
-          songs: [
-            { id: 101, title: '小酒窩', artist: '林俊傑 / 蔡卓妍', lang: '男女對唱', keyShift: '原調', mood: '男女對唱', lyricHint: '小酒窩長睫毛，是你最美的記號' },
-            { id: 102, title: '家後', artist: '江蕙', lang: '台語', keyShift: '原調', mood: '深情慢歌', lyricHint: '有一日咱若老，找無人甲咱友孝' },
-            { id: 103, title: '追追追', artist: '黃妃', lang: '台語', keyShift: '降 1 Key', mood: '炒熱氣氛', lyricHint: '千江水千江月，千里帆千重山' },
-            { id: 104, title: '掌聲響起', artist: '鳳飛飛', lang: '懷舊老歌', keyShift: '原調', mood: '拿手招牌', lyricHint: '孤獨站在這舞台，聽到掌聲響起來' }
-          ]
-        }
-      }
-    };
-
-    const LEGACY_PLUGIN_EXAMPLES = {
-      medication: ['早餐後：綜合維他命 + 魚油', '睡前：降血壓藥 1 顆'],
-      utilities: ['11月電費：NT$ 1,420（已自動扣繳）', '大樓管理費：NT$ 2,500（待繳）'],
-      travel: ['健保卡與身分證', '行動電源與 Type-C 充電線', '兒童防蚊液與退燒藥'],
-      mealplan: ['主菜：馬鈴薯燉肉', '配菜：蒜炒高麗菜', '湯品：玉米排骨湯']
-    };
-
-    function normalizeExpenseRecord(expense) {
-      const originalDate = String(expense.dateISO || expense.date || '');
-      if (/^\d{4}-\d{2}-\d{2}$/.test(originalDate)) {
-        return { ...expense, date: originalDate, dateISO: originalDate };
-      }
-      let daysAgo = null;
-      if (['今天', '今日', '剛剛', '現在'].includes(originalDate)) daysAgo = 0;
-      else if (originalDate === '昨天') daysAgo = 1;
-      else {
-        const match = originalDate.match(/(\d+)\s*天前/);
-        if (match) daysAgo = Number(match[1]);
-      }
-      if (daysAgo !== null) {
-        const date = new Date();
-        date.setDate(date.getDate() - daysAgo);
-        const isoDate = localDateKey(date);
-        return { ...expense, date: isoDate, dateISO: isoDate, migratedRelativeDate: originalDate };
-      }
-      return { ...expense, dateISO: '', legacyDateLabel: originalDate };
-    }
-
-    function normalizePlugins(savedPlugins = {}) {
-      const plugins = { ...DEFAULT_STATE.plugins, ...(savedPlugins || {}) };
-      Object.keys(DEFAULT_STATE.plugins).forEach(key => {
-        const defaults = DEFAULT_STATE.plugins[key];
-        const existing = (savedPlugins || {})[key] || {};
-        const oldItems = Array.isArray(existing.items) ? existing.items : [];
-        const knownExamples = LEGACY_PLUGIN_EXAMPLES[key] || [];
-        const legacyNotes = Array.isArray(existing.legacyNotes)
-          ? existing.legacyNotes
-          : oldItems.filter(item => !knownExamples.includes(item));
-        plugins[key] = { ...defaults, ...existing, legacyNotes };
-        delete plugins[key].items;
-        if (key === 'medication' && !Array.isArray(plugins[key].medications)) plugins[key].medications = [];
-        if (key === 'utilities' && !Array.isArray(plugins[key].bills)) plugins[key].bills = [];
-        if (key === 'travel' && !Array.isArray(plugins[key].trips)) plugins[key].trips = [];
-        if (key === 'mealplan' && !Array.isArray(plugins[key].meals)) plugins[key].meals = [];
-        if (key === 'karaoke' && !Array.isArray(plugins[key].songs)) plugins[key].songs = JSON.parse(JSON.stringify(DEFAULT_STATE.plugins.karaoke.songs));
-      });
-      return plugins;
-    }
-
-    let appState = loadState();
-
-    // 從 localStorage 讀取資料，並與預設結構安全合併
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
-        const parsed = JSON.parse(raw);
-        return {
-          ...DEFAULT_STATE,
-          ...parsed,
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses.map(normalizeExpenseRecord) : DEFAULT_STATE.expenses,
-          inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
-          monthlyBudgets: { ...(parsed.monthlyBudgets || {}) },
-          accessibility: { ...DEFAULT_STATE.accessibility, ...(parsed.accessibility || {}) },
-          plugins: normalizePlugins(parsed.plugins || {})
-        };
-      } catch (e) {
-        console.error('讀取狀態失敗，使用預設值:', e);
-        return JSON.parse(JSON.stringify(DEFAULT_STATE));
-      }
-    }
-
-    // 儲存狀態並更新首頁摘要
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-      } catch (e) {
-        console.error('儲存狀態失敗（可能相片過大）:', e);
-        showToast('儲存空間已滿，建議刪除部分舊照片後再試');
-      }
-      renderHomeSummaries();
-      renderActivePlugins();
-    }
-
-    /**
-     * ============================================================================
-     * 動態生成 iPhone 桌面圖示 (Apple Touch Icon)
-     * 讓使用者「加入主畫面」時，iPhone 桌面直接出現您的珊瑚紅吉祥物！
-     * ============================================================================
-     */
-    function generateAppleTouchIcon() {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-
-        // 1. 深邃夜空背景（還原原圖質感）
-        ctx.fillStyle = '#12131A';
-        ctx.fillRect(0, 0, 512, 512);
-
-        // 2. 旋轉繪製珊瑚紅圓角方塊
-        ctx.save();
-        ctx.translate(256, 256);
-        ctx.rotate((-11 * Math.PI) / 180);
-
-        const size = 330;
-        const half = size / 2;
-        const radius = 105;
-
-        const grad = ctx.createLinearGradient(-half, -half, half, half);
-        grad.addColorStop(0, '#FF5247');
-        grad.addColorStop(1, '#E0241A');
-        ctx.fillStyle = grad;
-
-        ctx.beginPath();
-        ctx.roundRect(-half, -half, size, size, radius);
-        ctx.fill();
-
-        // 3. 繪製兩隻黑色膠囊眼睛
-        ctx.fillStyle = '#141416';
-        ctx.beginPath();
-        ctx.roundRect(-62, -48, 38, 96, 19);
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.roundRect(24, -48, 38, 96, 19);
-        ctx.fill();
-
-        ctx.restore();
-
-        const dataUrl = canvas.toDataURL('image/png');
-        document.getElementById('apple-touch-icon').href = dataUrl;
-        document.getElementById('favicon-icon').href = dataUrl;
-      } catch (err) {
-        console.warn('無法生成桌面圖示:', err);
-      }
-    }
-
-    /**
-     * ============================================================================
-     * 首頁摘要渲染與主題控制
-     * ============================================================================
-     */
-    function initDateDisplay() {
-      const now = new Date();
-      const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-      const formatted = `${now.getMonth() + 1}月${now.getDate()}日 ${weekDays[now.getDay()]}`;
-      document.getElementById('today-date').textContent = formatted;
-    }
-
-    function applyTheme(theme) {
-      document.body.className = `theme-${theme}`;
-      const iconEl = document.getElementById('theme-icon');
-      const labelEl = document.getElementById('theme-label');
-      if (theme === 'dark') {
-        iconEl.textContent = '☀️';
-        labelEl.textContent = '亮彩';
-      } else {
-        iconEl.textContent = '🌙';
-        labelEl.textContent = '深邃';
-      }
-    }
-
-    function toggleTheme() {
-      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(appState.theme);
-      saveState();
-      showToast(appState.theme === 'light' ? '已切換為陽光亮彩模式' : '已切換為炫彩深邃模式');
-    }
-
-    function renderHomeSummaries() {
-      // 1. 採買摘要
-      const pendingItems = appState.shopping.filter(i => !i.done);
-      const shopEl = document.getElementById('summary-shopping');
-      if (pendingItems.length === 0) {
-        shopEl.textContent = '太棒了！所有採買項目都已買齊 🎉';
-      } else {
-        const names = pendingItems.slice(0, 3).map(i => i.text).join('、');
-        shopEl.textContent = `待買 ${pendingItems.length} 項：${names}`;
-      }
-
-      // 2. 行事曆摘要
-      const schEl = document.getElementById('summary-schedule');
-      if (appState.schedule.length === 0) {
-        schEl.textContent = '目前沒有待辦提醒，享受悠閒時光！';
-      } else {
-        const first = appState.schedule[0];
-        schEl.textContent = `近期 ${appState.schedule.length} 項：${first.time} ${first.title}`;
-      }
-
-      // 3. 帳本摘要
-      const currentMonth = localDateKey().slice(0, 7);
-      const totalExp = appState.expenses.filter(e => String(e.dateISO || '').startsWith(currentMonth)).reduce((sum, e) => sum + Number(e.amount || 0), 0);
-      document.getElementById('summary-expenses').textContent = `本月累計支出：NT$ ${totalExp.toLocaleString()}`;
-      const inv=document.getElementById('summary-inventory'); if(inv) inv.textContent=appState.inventory.length ? `食材 ${appState.inventory.length} 項` : '記錄存量與有效期限';
-
-      // 4. 聯絡人摘要
-      const contactNames = appState.contacts.slice(0, 3).map(c => c.name).join('、');
-      document.getElementById('summary-contacts').textContent = `撥號與導航：${contactNames}`;
-    }
-
-    /**
-     * ============================================================================
-     * 吉祥物互動與智慧自然語言指令解析（支援文字與語音）
-     * ============================================================================
-     */
-    function mascotSpeak(message) {
-      const speechEl = document.getElementById('mascot-speech');
-      const mascotEl = document.getElementById('mascot-svg');
-      const waveBtn = document.getElementById('wave-btn');
-
-      speechEl.textContent = message;
-      mascotEl.classList.add('talking');
-      waveBtn.classList.add('wave-active');
-
-      setTimeout(() => {
-        mascotEl.classList.remove('talking');
-        waveBtn.classList.remove('wave-active');
-      }, 2400);
-    }
-
-    function pokeMascot() {
-      const pendingCount = appState.shopping.filter(i => !i.done).length;
-      const totalExp = appState.expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-      const greetings = [
-        `報告主人！目前還有 ${pendingCount} 項東西要採買，本月花費是 NT$ ${totalExp.toLocaleString()}。`,
-        `我在這裡！您可以直接說「買西瓜」或「午餐 180元」，我會立刻幫您記下來！`,
-        `點開「常用聯絡與一鍵導航」，就能用打卡、住址或相片設定親友住處並一鍵導航喔！`
-      ];
-      const randomMsg = greetings[Math.floor(Math.random() * greetings.length)];
-      mascotSpeak(randomMsg);
-    }
-
-    // 智慧指令解析器：讓使用者直接用自然口語操作 家庭管家
-    function handleCommandSubmit() {
-      const inputEl = document.getElementById('butler-input');
-      const text = inputEl.value.trim();
-
-      if (!text) {
-        pokeMascot();
-        return;
-      }
-
-      inputEl.value = '';
-
-      // 採買語句優先處理，避免「買牛奶 50 元」被辨識成支出
-      if (/^(買|採買|要買)/.test(text)) { const item=text.replace(/^(要買|採買|買)/,'').trim(); if(item){appState.shopping.unshift({id:Date.now(),text:item,category:'快記',done:false});saveState();showToast('已加入採買：'+item);mascotSpeak('已加入採買清單');return;} }
-
-      // 規則 1：偵測金額記帳（例如：「午餐 150元」）
-      const moneyMatch = text.match(/(.+?)\s*(\d+)\s*(元|塊)?$/);
-      if (moneyMatch && !text.startsWith('提醒')) {
-        const itemName = moneyMatch[1].replace(/^(記帳|花了|買了)/, '').trim() || '日常支出';
-        const amount = parseInt(moneyMatch[2], 10);
-        appState.expenses.unshift({
-          id: Date.now(),
-          item: itemName,
-          amount: amount,
-          category: '語音快記',
-          date: localDateKey(), dateISO: localDateKey()
-        });
-        saveState();
-        mascotSpeak(`已幫您記帳：「${itemName}」NT$ ${amount} 元！`);
-        showToast(`💰 已記帳 ${itemName} $${amount}`);
-        return;
-      }
-
-      // 規則 2：偵測採買指令（例如：「買牛奶」、「要買洗碗精」）
-      if (text.startsWith('買') || text.startsWith('採買') || text.startsWith('要買')) {
-        const item = text.replace(/^(要買|採買|買)/, '').trim();
-        if (item) {
-          appState.shopping.unshift({
-            id: Date.now(),
-            text: item,
-            category: '快記',
-            done: false
-          });
-          saveState();
-          mascotSpeak(`沒問題！已將「${item}」加入採買清單了。`);
-          showToast(`🛒 已加入採買：${item}`);
-          return;
-        }
-      }
-
-      // 規則 2.5：偵測卡拉OK記歌指令（例如：「記歌 追追追 黃妃」、「點歌單 浪子回頭」）
-      if (/^(記歌|點歌本|點歌單|新增歌曲)/.test(text)) {
-        const rawSong = text.replace(/^(記歌|點歌本|點歌單|新增歌曲)[:：\s]*/, '').trim();
-        if (rawSong) {
-          const parts = rawSong.split(/\s+/);
-          const title = parts[0];
-          const artist = parts.slice(1).join(' ');
-          appState.plugins.karaoke.enabled = true;
-          appState.plugins.karaoke.songs = Array.isArray(appState.plugins.karaoke.songs) ? appState.plugins.karaoke.songs : [];
-          appState.plugins.karaoke.songs.unshift({
-            id: Date.now(),
-            title,
-            artist,
-            lang: '國語',
-            keyShift: '原調',
-            mood: '拿手招牌',
-            lyricHint: ''
-          });
-          saveState();
-          mascotSpeak(`已幫您把「${title}」${artist ? `（${artist}）` : ''}收進卡拉OK歌本囉！`);
-          showToast(`🎤 已收錄歌曲：${title}`);
-          return;
-        }
-      }
-
-      showToast('快速輸入格式不明，請從家庭功能按鈕選擇要記錄的類別');
-      mascotSpeak('請使用採買、金額記帳或提醒開頭，或由功能清單選擇。');
-    }
-
-    // 語音辨識功能 (支援 Safari / Chrome Web Speech API)
-    let recognition = null;
-    let isListening = false;
-
-    function toggleVoiceInput() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const micBtn = document.getElementById('mic-btn');
-
-      if (!SpeechRecognition) {
-        mascotSpeak('此瀏覽器不支援網頁語音辨識。建議直接點輸入框，再按 iPhone 鍵盤上的「🎙️ 麥克風」進行語音輸入最穩定！');
-        showToast('💡 可點輸入框後使用 iPhone 鍵盤上的麥克風語音輸入');
-        return;
-      }
-
-      if (isListening && recognition) {
-        recognition.stop();
-        return;
-      }
-
-      try {
-        recognition = new SpeechRecognition();
-        recognition.lang = 'zh-TW';
-        recognition.interimResults = false;
-
-        recognition.onstart = () => {
-          isListening = true;
-          micBtn.classList.add('bg-[#FF3B30]', 'text-white', 'animate-pulse');
-          mascotSpeak('正在聆聽中（可說出歌名、歌手或指令）...');
-        };
-
-        recognition.onresult = (event) => {
-          const transcript = event.results[0][0].transcript;
-          const karaokeInput = document.getElementById('karaoke-search-input');
-          if (document.activeElement === karaokeInput && karaokeInput) {
-            karaokeInput.value = transcript;
-            updateKaraokeSearchInPlace(transcript);
-            mascotSpeak(`已為您搜尋歌本：「${transcript}」`);
-          } else {
-            document.getElementById('butler-input').value = transcript;
-            handleCommandSubmit();
-          }
-        };
-
-        recognition.onerror = (event) => {
-          isListening = false;
-          micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
-          const code = event?.error || '';
-          if (code === 'not-allowed' || code === 'service-not-allowed') {
-            mascotSpeak('iPhone 網頁語音被限制了，請點輸入框並按「iPhone 鍵盤上的麥克風」直接語音輸入！');
-            showToast('⚠️ 建議改用 iPhone 鍵盤上的麥克風語音輸入');
-          } else {
-            mascotSpeak('語音辨識已結束，您也可以直接點輸入框用鍵盤麥克風說話喔！');
-          }
-        };
-
-        recognition.onend = () => {
-          isListening = false;
-          micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
-        };
-
-        recognition.start();
-      } catch (e) {
-        isListening = false;
-        micBtn.classList.remove('bg-[#FF3B30]', 'text-white', 'animate-pulse');
-        mascotSpeak('無法啟動網頁語音，請點輸入框後使用 iPhone 鍵盤上的麥克風輸入。');
-      }
-    }
-
-    /**
-     * ============================================================================
-     * 四大核心模組互動介面 (採買、行事曆、帳本、聯絡人)
-     * ============================================================================
-     */
-    let currentOpenModule = null;
-
-    function openModule(moduleKey) {
-      currentOpenModule = moduleKey;
-      const iconEl = document.getElementById('modal-module-icon');
-      const titleEl = document.getElementById('modal-module-title');
-      const bodyEl = document.getElementById('modal-module-body');
-
-      if (moduleKey === 'shopping') {
-        iconEl.textContent = '🛒';
-        titleEl.textContent = '採買與庫存清單';
-        bodyEl.innerHTML = renderShoppingModuleHTML();
-      } else if (moduleKey === 'schedule') {
-        iconEl.textContent = '📅';
-        titleEl.textContent = '家庭行事曆與提醒';
-        bodyEl.innerHTML = renderScheduleModuleHTML();
-      } else if (moduleKey === 'inventory') { iconEl.textContent='🥬'; titleEl.textContent='食材庫存與效期'; bodyEl.innerHTML=renderInventoryModuleHTML();
-      } else if (moduleKey === 'expenses') {
-        iconEl.textContent = '💰';
-        titleEl.textContent = '家庭帳本與支出';
-        bodyEl.innerHTML = renderExpensesModuleHTML();
-      } else if (moduleKey === 'contacts') {
-        iconEl.textContent = '📞';
-        titleEl.textContent = '常用聯絡與一鍵導航';
-        bodyEl.innerHTML = renderContactsModuleHTML();
-      }
-
-      openModal('module-modal');
-    }
-
-    // 1. 採買模組 HTML
-    function renderShoppingModuleHTML() {
-      const listHTML = appState.shopping.map(item => `
-        <div class="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 ${item.done ? 'bg-white/5 opacity-60' : 'bg-[#10B981]/15 border-[#10B981]/40'}">
-          <button onclick="toggleShoppingItem(${item.id})" class="flex items-center gap-3 text-left flex-1 min-w-0">
-            <span class="w-8 h-8 rounded-xl flex items-center justify-center text-lg font-black shrink-0 ${item.done ? 'bg-[#10B981] text-white' : 'border-2 border-[#10B981]'}">
-              ${item.done ? '✓' : ''}
-            </span>
-            <span class="text-lg font-bold truncate ${item.done ? 'line-through' : ''}">${escapeHTML(item.text)}</span>
-          </button>
-          <button onclick="deleteShoppingItem(${item.id})" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-bold text-sm ml-2 shrink-0">
-            刪除
-          </button>
-        </div>
-      `).join('');
-
-      return `
-        <div class="flex gap-2">
-          <input id="new-shop-input" type="text" placeholder="輸入要買的物品（如：香蕉）"
-            onkeydown="if(event.key==='Enter') addShoppingItem()"
-            class="flex-1 px-4 py-3 rounded-2xl bg-black/25 border border-white/20 text-lg font-bold focus:outline-none focus:border-[#10B981]" />
-          <button onclick="addShoppingItem()" class="px-5 py-3 rounded-2xl bg-[#10B981] text-white font-black text-lg shrink-0 active:scale-95">
-            新增
-          </button>
-        </div>
-        <div class="space-y-2.5 pt-2">
-          ${listHTML || '<p class="text-center py-6 opacity-70 font-bold">目前清單是空的，新增第一項吧！</p>'}
-        </div>
-      `;
-    }
-
-    function addShoppingItem() {
-      const input = document.getElementById('new-shop-input');
-      const val = input.value.trim();
-      if (!val) return;
-      appState.shopping.unshift({ id: Date.now(), text: val, category: '自訂', done: false });
-      saveState();
-      openModule('shopping');
-      showToast(`已加入「${val}」`);
-    }
-
-    function toggleShoppingItem(id) {
-      const item = appState.shopping.find(i => i.id === id);
-      if (item) {
-        item.done = !item.done;
-        saveState();
-        openModule('shopping');
-      }
-    }
-
-    function deleteShoppingItem(id) {
-      appState.shopping = appState.shopping.filter(i => i.id !== id);
-      saveState();
-      openModule('shopping');
-    }
-
-    // 2. 家庭提醒清單（本機保存、日期排序、編輯/完成/刪除與頁面開啟時通知）
-    let editingScheduleId = null;
-    let scheduleFormOpen = false;
-    let scheduleNotificationTimer = null;
-    let scheduleServiceWorker = null;
-    let scheduleReminderQueue = [];
-
-    function getLocalNowDatetimeString() {
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    }
-
-    function scheduleDate(ev) {
-      if (!ev.datetime) return null;
-      const date = new Date(ev.datetime);
-      return Number.isNaN(date.getTime()) ? null : date;
-    }
-
-    function formatScheduleDate(date) {
-      return new Intl.DateTimeFormat('zh-TW', {
-        year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short',
-        hour: '2-digit', minute: '2-digit', hour12: false
-      }).format(date);
-    }
-
-    function renderScheduleItem(ev, state) {
-      const date = scheduleDate(ev);
-      const category = escapeHTML(ev.tag || '家庭');
-      const when = date ? formatScheduleDate(date) : `舊提醒：${escapeHTML(ev.time || '尚未設定日期')}`;
-      const overdue = !ev.done && date && date.getTime() < Date.now();
-      const statusLabel = ev.done ? '已完成' : overdue ? '已逾期' : state === 'legacy' ? '待補日期' : category;
-      const border = ev.done ? 'border-white/15 bg-white/5 opacity-75' : overdue ? 'border-red-400/50 bg-red-500/10' : 'border-[#F59E0B]/40 bg-[#F59E0B]/10';
-      return `
-        <div class="p-4 rounded-2xl border ${border}">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <span class="inline-block px-3 py-1 rounded-lg text-base font-black ${overdue ? 'bg-red-600' : ev.done ? 'bg-slate-600' : 'bg-amber-600'} text-white mb-1">${statusLabel}</span>
-              <p class="text-base font-bold text-white">${when}</p>
-              <p class="text-xl font-black break-words ${ev.done ? 'line-through' : ''}">${escapeHTML(ev.title)}</p>
-              ${ev.reminderMinutes !== undefined && !ev.done ? `<p class="text-base font-bold text-white/90 mt-1">${Number(ev.reminderMinutes) === 0 ? '準時提醒' : `提前 ${Number(ev.reminderMinutes) >= 1440 ? '1 天' : `${Number(ev.reminderMinutes)} 分鐘`}提醒`}</p>` : ''}
-            </div>
-          </div>
-          <div class="flex justify-end gap-2 mt-3 pt-3 border-t border-white/10">
-            ${!ev.done ? `<button onclick="editScheduleItem(${Number(ev.id)})" class="px-4 py-2.5 rounded-xl bg-slate-700 text-white font-bold text-base">編輯</button><button onclick="completeScheduleItem(${Number(ev.id)})" class="px-4 py-2.5 rounded-xl bg-emerald-700 text-white font-black text-base">完成 ✓</button>` : ''}
-            <button onclick="deleteScheduleItem(${Number(ev.id)})" class="px-4 py-2.5 rounded-xl bg-red-800 text-white font-bold text-base">刪除</button>
-          </div>
-        </div>
-      `;
-    }
-
-    function renderScheduleModuleHTML() {
-      const now = Date.now();
-      const sorted = [...appState.schedule].sort((a, b) => (scheduleDate(a)?.getTime() ?? Number.MAX_SAFE_INTEGER) - (scheduleDate(b)?.getTime() ?? Number.MAX_SAFE_INTEGER));
-      const active = sorted.filter(ev => !ev.done && scheduleDate(ev));
-      const legacy = sorted.filter(ev => !ev.done && !scheduleDate(ev));
-      const completed = sorted.filter(ev => ev.done);
-      const overdue = active.filter(ev => scheduleDate(ev).getTime() < now);
-      const upcoming = active.filter(ev => scheduleDate(ev).getTime() >= now);
-      const editing = appState.schedule.find(ev => Number(ev.id) === Number(editingScheduleId));
-      const permission = 'Notification' in window ? Notification.permission : 'unsupported';
-
-      const formDate = editing && editing.datetime ? escapeHTML(editing.datetime) : getLocalNowDatetimeString();
-      const formTitle = editing ? escapeHTML(editing.title) : '';
-      const formTag = editing ? (editing.tag || '家庭') : '家庭';
-      const formReminder = editing && editing.reminderMinutes !== undefined ? Number(editing.reminderMinutes) : 10;
-      const formVisible = Boolean(editing || scheduleFormOpen);
-
-      let notificationBarHTML = '';
-      if (permission === 'granted') {
-        notificationBarHTML = `
-          <div class="p-3.5 rounded-2xl bg-amber-950/90 border border-amber-400/70 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <button type="button" onclick="document.getElementById('notif-hint-detail').classList.toggle('hidden')"
-                class="flex items-center gap-1.5 text-left text-base font-bold text-amber-100">
-                <span>🔔 通知已開啟</span>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-white/15 text-amber-200">說明 ▾</span>
-              </button>
-              <button type="button" onclick="sendScheduleTestNotification()"
-                class="px-3.5 py-1.5 rounded-xl bg-sky-300 text-slate-950 font-black text-sm shrink-0 active:scale-95">
-                測試通知
-              </button>
-            </div>
-            <p id="notif-hint-detail" class="hidden text-sm leading-relaxed text-amber-100/90 pt-1 border-t border-white/10">
-              此版本無背景推播伺服器，需保持「家庭管家」在前景開啟才會準時跳出提醒；鎖定螢幕或關閉 App 時不會可靠送達。
-            </p>
-          </div>
-        `;
-      } else {
-        const msg = permission === 'denied'
-          ? '通知權限被封鎖，請至 iPhone「設定 → 通知」開啟家庭管家權限。'
-          : permission === 'unsupported'
-            ? '此瀏覽器不支援網頁通知。'
-            : '請先從 Safari「分享 → 加入主畫面」開啟後啟用通知。';
-        notificationBarHTML = `
-          <div class="p-3.5 rounded-2xl bg-amber-950 border border-amber-400 space-y-2.5">
-            <p class="text-base leading-relaxed font-bold text-white">${msg}</p>
-            ${permission === 'default' ? '<button onclick="enableScheduleNotifications()" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-base">啟用到時通知</button>' : ''}
-          </div>
-        `;
-      }
-
-      const section = (title, list, empty, state) => `
-        <section class="space-y-3">
-          <h4 class="font-black text-xl">${title} <span class="inline-flex min-w-7 h-7 items-center justify-center rounded-full bg-slate-700 text-base text-white">${list.length}</span></h4>
-          ${list.length ? list.map(ev => renderScheduleItem(ev, state)).join('') : `<p class="text-base text-slate-300 px-1">${empty}</p>`}
-        </section>`;
-
-      return `
-        ${notificationBarHTML}
-        ${!formVisible ? '<button onclick="openScheduleForm()" class="w-full px-5 py-4 rounded-2xl bg-amber-500 text-slate-950 text-xl font-black shadow-lg">＋ 新增家庭提醒</button>' : ''}
-        <div class="${formVisible ? '' : 'hidden'} min-w-0 overflow-hidden p-4 rounded-2xl bg-[#F59E0B]/15 border-2 border-amber-500 space-y-3.5">
-          <h4 class="font-black text-xl">${editing ? '編輯提醒' : '新增家庭提醒'}</h4>
-          
-          <div class="space-y-1.5">
-            <label for="new-sch-title" class="block text-base font-black text-white">提醒事項</label>
-            <input id="new-sch-title" type="text" value="${formTitle}" placeholder="如：帶媽媽回診"
-              class="schedule-field rounded-2xl bg-slate-950 text-white placeholder-slate-400 border-2 border-slate-500 focus:border-amber-400 focus:outline-none" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label for="new-sch-datetime" class="block text-base font-black text-white">日期與時間</label>
-              <button type="button" onclick="document.getElementById('new-sch-datetime').value = getLocalNowDatetimeString()"
-                class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white/15 text-amber-200 active:scale-95">
-                重設為現在時間
-              </button>
-            </div>
-            <input id="new-sch-datetime" type="datetime-local" value="${formDate}"
-              class="schedule-field schedule-datetime-input rounded-2xl bg-slate-950 text-white border-2 border-slate-500 focus:border-amber-400 focus:outline-none" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <select id="new-sch-tag" aria-label="提醒分類"
-              class="schedule-field rounded-2xl bg-slate-950 text-white border-2 border-slate-500 focus:border-amber-400 focus:outline-none">
-              ${['家庭', '接送', '回診', '繳費', '工作', '其他'].map(tag => `<option value="${tag}" ${tag === formTag ? 'selected' : ''}>${tag}</option>`).join('')}
-            </select>
-            <select id="new-sch-reminder" aria-label="提前提醒時間"
-              class="schedule-field rounded-2xl bg-slate-950 text-white border-2 border-slate-500 focus:border-amber-400 focus:outline-none">
-              ${[[0,'準時提醒'],[10,'提前 10 分'],[30,'提前 30 分'],[60,'提前 1 小時'],[1440,'提前 1 天']].map(([mins,label]) => `<option value="${mins}" ${mins === formReminder ? 'selected' : ''}>${label}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="flex gap-2.5 pt-1">
-            <button onclick="addScheduleItem()" class="flex-1 h-[54px] rounded-2xl bg-amber-500 text-slate-950 font-black text-lg active:scale-95">${editing ? '儲存修改' : '新增提醒'}</button>
-            <button onclick="cancelEditSchedule()" class="px-5 h-[54px] rounded-2xl bg-slate-700 text-white font-bold text-lg active:scale-95">取消</button>
-          </div>
-        </div>
-        ${section('已逾期', overdue, '目前沒有逾期提醒。', 'active')}
-        ${section('即將到來', upcoming, '尚無已設定日期的提醒。', 'active')}
-        ${section('待補日期', legacy, '舊提醒已整理完成。編輯舊提醒並設定年月日即可加入排序與通知。', 'legacy')}
-        ${section('已完成', completed, '完成的提醒會保留在這裡。', 'completed')}
-      `;
-    }
-
-    function isStandaloneApp() {
-      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    }
-
-    function addScheduleItem() {
-      const title = document.getElementById('new-sch-title').value.trim();
-      const datetime = document.getElementById('new-sch-datetime').value;
-      const tag = document.getElementById('new-sch-tag').value;
-      const reminderMinutes = Number(document.getElementById('new-sch-reminder').value);
-      if (!title || !datetime) {
-        showToast('請填寫提醒事項、日期和時間');
-        return;
-      }
-      const chosenDate = scheduleDate({ datetime });
-      if (!chosenDate) {
-        showToast('日期或時間格式無效，請重新選擇');
-        return;
-      }
-      if (chosenDate.getTime() <= Date.now() && editingScheduleId === null) {
-        showToast('請選擇未來的日期與時間');
-        return;
-      }
-      if (editingScheduleId !== null) {
-        const event = appState.schedule.find(ev => Number(ev.id) === Number(editingScheduleId));
-        if (!event) { editingScheduleId = null; return; }
-        Object.assign(event, { title, datetime, tag, reminderMinutes, time: datetime, notifiedFor: null });
-        editingScheduleId = null;
-        scheduleFormOpen = false;
-        saveState();
-        openModule('schedule');
-        showToast('家庭提醒已更新');
-        return;
-      }
-      appState.schedule.push({ id: Date.now(), title, datetime, time: datetime, tag, reminderMinutes, done: false, notifiedFor: null });
-      scheduleFormOpen = false;
-      saveState();
-      openModule('schedule');
-      showToast('已新增家庭提醒');
-    }
-
-    function editScheduleItem(id) {
-      if (!appState.schedule.some(ev => Number(ev.id) === Number(id))) return;
-      editingScheduleId = id;
-      scheduleFormOpen = true;
-      openModule('schedule');
-      document.getElementById('new-sch-title').focus();
-    }
-
-    function openScheduleForm() {
-      editingScheduleId = null;
-      scheduleFormOpen = true;
-      openModule('schedule');
-      document.getElementById('new-sch-title').focus();
-    }
-
-    function cancelEditSchedule() {
-      editingScheduleId = null;
-      scheduleFormOpen = false;
-      openModule('schedule');
-    }
-
-    function completeScheduleItem(id) {
-      const event = appState.schedule.find(ev => Number(ev.id) === Number(id));
-      if (!event) return;
-      event.done = true;
-      event.completedAt = new Date().toISOString();
-      if (Number(editingScheduleId) === Number(id)) {
-        editingScheduleId = null;
-        scheduleFormOpen = false;
-      }
-      saveState();
-      openModule('schedule');
-      showToast('已標記完成');
-    }
-
-    function deleteScheduleItem(id) {
-      const event = appState.schedule.find(ev => Number(ev.id) === Number(id));
-      if (!event || !confirm(`確定刪除「${event.title}」嗎？`)) return;
-      appState.schedule = appState.schedule.filter(ev => Number(ev.id) !== Number(id));
-      if (Number(editingScheduleId) === Number(id)) {
-        editingScheduleId = null;
-        scheduleFormOpen = false;
-      }
-      saveState();
-      openModule('schedule');
-      showToast('提醒已刪除');
-    }
-
-    async function enableScheduleNotifications() {
-      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-        showToast('目前瀏覽器不支援此通知功能');
-        return;
-      }
-      if (!isStandaloneApp()) {
-        showToast('請先從 Safari 將網站加入主畫面，再開啟家庭管家');
-        return;
-      }
-      try {
-        const permission = await Notification.requestPermission();
-        if (permission === 'granted') {
-          scheduleServiceWorker = await navigator.serviceWorker.ready;
-          startScheduleNotificationChecks();
-          openModule('schedule');
-          showToast('到時通知已啟用');
-        } else {
-          openModule('schedule');
-          showToast('尚未取得通知權限，請檢查 iPhone 通知設定');
-        }
-      } catch (error) {
-        console.error('啟用通知失敗:', error);
-        showToast('通知啟用失敗，請確認網站以 HTTPS 開啟');
-      }
-    }
-
-    async function sendScheduleTestNotification() {
-      if (!isStandaloneApp()) {
-        showToast('請從 iPhone 主畫面圖示開啟家庭管家再測試');
-        return;
-      }
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        await registration.showNotification('家庭管家測試通知', {
-          body: '如果您看見這則通知，iPhone 已允許家庭管家顯示通知。',
-          icon: './icon.svg',
-          badge: './icon.svg',
-          tag: 'family-butler-test'
-        });
-        showPersistentScheduleReminder('家庭管家通知測試', '如果您看見這個視窗，表示提醒內容會留在畫面上，直到您按下「確定」。也請查看 iPhone 通知中心是否收到系統通知。');
-      } catch (error) {
-        console.error('測試通知失敗:', error);
-        showToast('測試通知失敗，請檢查 iPhone 通知權限');
-      }
-    }
-
-    async function checkScheduleNotifications() {
-      if (document.visibilityState !== 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
-      if (!scheduleServiceWorker && 'serviceWorker' in navigator) {
-        try { scheduleServiceWorker = await navigator.serviceWorker.ready; } catch (e) { return; }
-      }
-      if (!scheduleServiceWorker) return;
-      const now = Date.now();
-      let changed = false;
-      for (const event of appState.schedule) {
-        if (event.done) continue;
-        const date = scheduleDate(event);
-        if (!date) continue;
-        const reminderAt = date.getTime() - Number(event.reminderMinutes || 0) * 60000;
-        const inWindow = now >= reminderAt && now <= date.getTime() + 60000;
-        if (!inWindow || event.notifiedFor === event.datetime) continue;
-        try {
-          await scheduleServiceWorker.showNotification(`家庭提醒：${event.title}`, {
-            body: `${formatScheduleDate(date)} · ${event.tag || '家庭'}`,
-            icon: './icon.svg',
-            badge: './icon.svg',
-            tag: `family-schedule-${event.id}`,
-            data: { url: location.href }
-          });
-          showPersistentScheduleReminder(event.title, `${formatScheduleDate(date)}
-${event.tag || '家庭提醒'}`);
-          event.notifiedFor = event.datetime;
-          changed = true;
-        } catch (error) {
-          console.error('顯示家庭提醒失敗:', error);
-        }
-      }
-      const medications = appState.plugins.medication?.enabled
-        ? (appState.plugins.medication.medications || [])
-        : [];
-      const today = localDateKey();
-      for (const medication of medications) {
-        if (!medication.time || medicationTakenToday(medication) || medication.notifiedDate === today) continue;
-        const doseAt = new Date(`${today}T${medication.time}`);
-        if (Number.isNaN(doseAt.getTime())) continue;
-        const remindAt = doseAt.getTime() - Number(medication.reminderMinutes || 0) * 60000;
-        if (now < remindAt || now > doseAt.getTime() + 60000) continue;
-        try {
-          const title = `用藥提醒：${medication.name}`;
-          const details = `${medication.member || '家庭成員'} · ${medication.dose || '請依原醫囑'} · ${medication.time}`;
-          await scheduleServiceWorker.showNotification(title, {
-            body: details,
-            icon: './icon.svg',
-            badge: './icon.svg',
-            tag: `family-medication-${medication.id}-${today}`,
-            data: { url: location.href }
-          });
-          showPersistentScheduleReminder(title, details);
-          medication.notifiedDate = today;
-          changed = true;
-        } catch (error) {
-          console.error('顯示用藥提醒失敗:', error);
-        }
-      }
-      if (changed) saveState();
-    }
-
-    function showPersistentScheduleReminder(title, details) {
-      scheduleReminderQueue.push({ title, details });
-      if (scheduleReminderQueue.length > 1) return;
-      renderPersistentScheduleReminder();
-    }
-
-    function renderPersistentScheduleReminder() {
-      const current = scheduleReminderQueue[0];
-      const dialog = document.getElementById('schedule-reminder-dialog');
-      if (!current || !dialog) {
-        if (dialog) dialog.classList.add('hidden');
-        return;
-      }
-      document.getElementById('schedule-reminder-title').textContent = `⏰ ${current.title}`;
-      document.getElementById('schedule-reminder-body').textContent = current.details;
-      dialog.classList.remove('hidden');
-      document.getElementById('schedule-reminder-confirm').focus();
-    }
-
-    function confirmScheduleReminder() {
-      scheduleReminderQueue.shift();
-      renderPersistentScheduleReminder();
-    }
-
-    function startScheduleNotificationChecks() {
-      if (scheduleNotificationTimer) clearInterval(scheduleNotificationTimer);
-      checkScheduleNotifications();
-      scheduleNotificationTimer = setInterval(checkScheduleNotifications, 15000);
-    }
-
-    // 月帳本：支出日期、分類、月份篩選、編輯刪除與預算
-    let expenseMonth=localDateKey().slice(0,7), editingExpenseId=null;
-    function renderExpensesModuleHTML(){const rows=appState.expenses.filter(e=>String(e.dateISO||'').startsWith(expenseMonth)),total=rows.reduce((n,e)=>n+Number(e.amount||0),0),budget=Number(appState.monthlyBudgets[expenseMonth]||0),cats={};rows.forEach(e=>cats[e.category||'未分類']=(cats[e.category||'未分類']||0)+Number(e.amount||0));const edit=appState.expenses.find(e=>Number(e.id)===Number(editingExpenseId));const catsHtml=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<p class="flex justify-between text-base"><b>'+escapeHTML(k)+'</b><b>NT$ '+v.toLocaleString()+'</b></p>').join('')||'<p class="text-base">本月尚無支出</p>';const list=rows.map(e=>'<article class="p-3 rounded-xl bg-blue-900/40"><p class="text-lg font-bold">'+escapeHTML(e.item)+'　$'+Number(e.amount).toLocaleString()+'</p><p class="text-base">'+escapeHTML(e.dateISO)+' · '+escapeHTML(e.category||'未分類')+'</p><button onclick="editExpenseItem('+Number(e.id)+')" class="p-2 bg-blue-700 rounded-lg">編輯</button> <button onclick="deleteExpenseItem('+Number(e.id)+')" class="p-2 bg-red-700 rounded-lg">刪除</button></article>').join('');return '<div class="grid grid-cols-2 gap-2"><label class="text-base">月份<input type="month" value="'+expenseMonth+'" onchange="changeExpenseMonth(this.value)" class="w-full p-3 bg-slate-900 rounded-xl"></label><label class="text-base">月預算<input id="month-budget" type="number" min="0" value="'+(budget||'')+'" class="w-full p-3 bg-slate-900 rounded-xl"></label></div><button onclick="saveMonthlyBudget()" class="w-full p-3 bg-violet-700 rounded-xl text-lg">儲存預算</button><section class="p-4 bg-gradient-to-r from-blue-700 to-cyan-700 rounded-xl"><b class="text-2xl">本月 NT$ '+total.toLocaleString()+'</b>'+(budget?'<p class="text-base">預算 '+budget.toLocaleString()+' · '+(total>budget?'超出 '+(total-budget).toLocaleString():'剩餘 '+(budget-total).toLocaleString())+' 元</p>':'')+'</section><section class="p-4 bg-white/5 rounded-xl"><h4 class="text-lg font-black">分類分析</h4>'+catsHtml+'</section><section class="p-4 border border-white/20 rounded-xl space-y-2"><h4 class="text-lg font-black">'+(edit?'編輯支出':'新增支出')+'</h4><label class="block text-base">項目<input id="new-exp-item" value="'+(edit?escapeHTML(edit.item):'')+'" class="w-full p-3 bg-slate-900 rounded-xl"></label><div class="grid grid-cols-2 gap-2"><label class="text-base">金額<input id="new-exp-amount" type="number" min="1" inputmode="numeric" value="'+(edit?edit.amount:'')+'" class="w-full p-3 bg-slate-900 rounded-xl"></label><label class="text-base">日期<input id="new-exp-date" type="date" value="'+(edit?edit.dateISO:localDateKey())+'" class="w-full min-w-0 p-3 bg-slate-900 rounded-xl"></label></div><label class="block text-base">分類<select id="new-exp-category" class="w-full p-3 bg-slate-900 rounded-xl"><option>餐飲日用</option><option>家庭帳單</option><option>交通出行</option><option>教育育樂</option><option>醫療保健</option><option>其他</option></select></label><button onclick="saveExpenseItem()" class="w-full p-3 bg-blue-600 rounded-xl text-lg font-black">儲存支出</button>'+(edit?'<button onclick="cancelEditExpense()" class="w-full p-3 bg-slate-600 rounded-xl">取消</button>':'')+'</section>'+(appState.expenses.some(e=>!e.dateISO)?'<p class="text-amber-200 text-base">未標準化日期的舊資料不納入月份統計，請選取編輯後補上日期。</p>':'')+'<div class="space-y-2">'+(list||'<p class="text-base text-center">本月尚無支出</p>')+'</div>'}
-    function changeExpenseMonth(v){if(/^\d{4}-\d{2}$/.test(v))expenseMonth=v;openModule('expenses')}function saveMonthlyBudget(){let v=Number(document.getElementById('month-budget').value||0);if(v)appState.monthlyBudgets[expenseMonth]=v;else delete appState.monthlyBudgets[expenseMonth];saveState();openModule('expenses')}function saveExpenseItem(){let item=document.getElementById('new-exp-item').value.trim(),amount=Number(document.getElementById('new-exp-amount').value),dateISO=document.getElementById('new-exp-date').value,category=document.getElementById('new-exp-category').value;if(!item||amount<=0||!dateISO){showToast('請填寫項目、金額與日期');return}if(editingExpenseId!==null){let x=appState.expenses.find(e=>Number(e.id)===Number(editingExpenseId));if(x)Object.assign(x,{item,amount,category,date:dateISO,dateISO});editingExpenseId=null}else appState.expenses.unshift({id:Date.now(),item,amount,category,date:dateISO,dateISO});saveState();openModule('expenses')}function editExpenseItem(id){editingExpenseId=id;openModule('expenses')}function cancelEditExpense(){editingExpenseId=null;openModule('expenses')}function deleteExpenseItem(id){appState.expenses=appState.expenses.filter(e=>Number(e.id)!==Number(id));saveState();openModule('expenses')}
-
-    // 食材存量與效期，可調整數量並編輯刪除
-    let editingInventoryId=null;function renderInventoryModuleHTML(){let edit=appState.inventory.find(i=>Number(i.id)===Number(editingInventoryId));let rows=appState.inventory.map(i=>{let status=i.expiryDate&&i.expiryDate<localDateKey()?'已過期':i.expiryDate&&i.expiryDate<=localDateKey(new Date(Date.now()+259200000))?'即將到期':Number(i.quantity)<=Number(i.minQuantity||0)?'存量偏低':'正常';return '<article class="p-4 bg-white/5 rounded-xl space-y-2"><b class="text-lg">'+escapeHTML(i.name)+' · '+status+'</b><p class="text-base">'+Number(i.quantity)+' '+escapeHTML(i.unit||'份')+' · 效期 '+escapeHTML(i.expiryDate||'未設定')+'</p><button onclick="adjustInventory('+Number(i.id)+',-1)" class="p-2 bg-slate-600 rounded">−</button> <button onclick="adjustInventory('+Number(i.id)+',1)" class="p-2 bg-teal-700 rounded">＋</button> <button onclick="editInventoryItem('+Number(i.id)+')" class="p-2 bg-blue-700 rounded">編輯</button> <button onclick="deleteInventoryItem('+Number(i.id)+')" class="p-2 bg-red-700 rounded">刪除</button></article>'}).join('');return '<section class="p-4 bg-teal-900/40 rounded-xl space-y-2"><h4 class="text-lg">'+(edit?'修改':'新增')+'食材</h4><label class="block text-base">名稱<input id="inv-name" value="'+(edit?escapeHTML(edit.name):'')+'" class="w-full p-3 bg-slate-900 rounded"></label><div class="grid grid-cols-2 gap-2"><label class="text-base">數量<input id="inv-qty" type="number" min="0" step="0.1" value="'+(edit?edit.quantity:1)+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label><label class="text-base">單位<input id="inv-unit" value="'+(edit?escapeHTML(edit.unit||'份'):'份')+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label><label class="text-base">低庫存提醒<input id="inv-min" type="number" min="0" value="'+(edit?edit.minQuantity||0:0)+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label><label class="text-base">到期日<input id="inv-expiry" type="date" value="'+(edit?edit.expiryDate||'':'')+'" class="w-full min-w-0 p-3 bg-slate-900 rounded"></label></div><button onclick="saveInventoryItem()" class="w-full p-3 bg-teal-500 text-slate-950 rounded-xl text-lg font-black">儲存食材</button>'+'</section><div class="space-y-2">'+(rows||'<p class="text-base">尚無庫存，新增第一項食材。</p>')+'</div>'}function saveInventoryItem(){let name=document.getElementById('inv-name').value.trim(),quantity=Number(document.getElementById('inv-qty').value),unit=document.getElementById('inv-unit').value.trim()||'份',minQuantity=Number(document.getElementById('inv-min').value||0),expiryDate=document.getElementById('inv-expiry').value;if(!name||quantity<0){showToast('請填食材名稱與數量');return}if(editingInventoryId!==null){let i=appState.inventory.find(x=>Number(x.id)===Number(editingInventoryId));if(i)Object.assign(i,{name,quantity,unit,minQuantity,expiryDate});editingInventoryId=null}else appState.inventory.unshift({id:Date.now(),name,quantity,unit,minQuantity,expiryDate});saveState();openModule('inventory')}function editInventoryItem(id){editingInventoryId=id;openModule('inventory')}function adjustInventory(id,d){let i=appState.inventory.find(x=>Number(x.id)===Number(id));if(i){i.quantity=Math.max(0,Number(i.quantity)+d);saveState();openModule('inventory')}}function deleteInventoryItem(id){appState.inventory=appState.inventory.filter(i=>Number(i.id)!==Number(id));saveState();openModule('inventory')}
-
-    // 4. 常用聯絡人模組（手機版優化排版：單行不折行、消除重複按鈕、緊急號碼降噪、頂部新增入口、三種住處設定）
-    const CONTACT_COLORS = [
-      { label: '藍色', value: 'from-[#2563EB] to-[#3B82F6]' },
-      { label: '粉紅', value: 'from-[#EC4899] to-[#F43F5E]' },
-      { label: '綠色', value: 'from-[#10B981] to-[#059669]' },
-      { label: '紫色', value: 'from-[#8B5CF6] to-[#6366F1]' },
-      { label: '橘色', value: 'from-[#F59E0B] to-[#F97316]' },
-      { label: '紅色', value: 'from-[#FF3B30] to-[#DC2626]' }
-    ];
-    let editingContactId = null;
-    let draftContactLocation = {
-      lat: null,
-      lng: null,
-      method: '',
-      updatedAt: '',
-      photoThumb: ''
-    };
-
-    function resetDraftContactLocation(contact = null) {
-      if (contact) {
-        draftContactLocation = {
-          lat: contact.lat !== null && contact.lat !== undefined && contact.lat !== '' ? Number(contact.lat) : null,
-          lng: contact.lng !== null && contact.lng !== undefined && contact.lng !== '' ? Number(contact.lng) : null,
-          method: contact.locationMethod || '',
-          updatedAt: contact.locationUpdatedAt || '',
-          photoThumb: contact.photoThumb || ''
-        };
-      } else {
-        draftContactLocation = {
-          lat: null,
-          lng: null,
-          method: '',
-          updatedAt: '',
-          photoThumb: ''
-        };
-      }
-    }
-
-    function isEmergencyHotline(c) {
-      const digits = String(c.phone || '').replace(/\D/g, '');
-      const role = String(c.role || '');
-      return ['110', '119', '112', '113', '165', '1999', '1922'].includes(digits) || role.includes('緊急救援');
-    }
-
-    function getContactNavUrl(c) {
-      const hasCoords = c.lat !== null && c.lat !== undefined && c.lat !== '' && !Number.isNaN(Number(c.lat))
-        && c.lng !== null && c.lng !== undefined && c.lng !== '' && !Number.isNaN(Number(c.lng));
-      const dest = hasCoords
-        ? `${Number(c.lat).toFixed(6)},${Number(c.lng).toFixed(6)}`
-        : String(c.address || '').trim();
-      if (!dest) return '';
-
-      if (appState.navApp === 'google') {
-        return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=driving`;
-      }
-      return `https://maps.apple.com/?daddr=${encodeURIComponent(dest)}&dirflg=d`;
-    }
-
-    function setContactNavApp(provider) {
-      appState.navApp = provider === 'google' ? 'google' : 'apple';
-      saveState();
-      openModule('contacts');
-      showToast(appState.navApp === 'google' ? '已切換為 Google 地圖導航' : '已切換為 Apple 地圖導航');
-    }
-
-    function setContactCallApp(provider) {
-      appState.callApp = provider === 'line' ? 'line' : 'phone';
-      saveState();
-      openModule('contacts');
-      showToast(appState.callApp === 'line' ? '已切換為 LINE 通話聯絡模式' : '已切換為一般電話撥號模式');
-    }
-
-    function normalizeLineTarget(raw) {
-      const val = String(raw || '').trim();
-      if (!val) return '';
-      // 若使用者直接貼上 LINE 個人檔案專屬連結（如 https://line.me/ti/p/xxxx 或 line://ti/p/~xxxx）
-      const urlMatch = val.match(/(https?:\/\/line\.me\/[^\s]+|line:\/\/[^\s]+)/i);
-      if (urlMatch) return urlMatch[1];
-      // 若只輸入 LINE ID（移除開頭 @ 符號）
-      const cleanId = val.replace(/^@/, '');
-      return `https://line.me/ti/p/~${encodeURIComponent(cleanId)}`;
-    }
-
-    function openLineCallForContact(id) {
-      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
-      if (!contact) return;
-      const lineTarget = normalizeLineTarget(contact.lineId);
-      if (lineTarget) {
-        showToast(`💬 正在開啟「${contact.name}」的 LINE 視窗...`);
-        window.open(lineTarget, '_blank', 'noopener,noreferrer');
-        return;
-      }
-      // 尚未設定 LINE ID / 連結時：自動複製聯絡人姓名並開啟 LINE，方便在搜尋欄直接貼上找人
-      const tempInput = document.createElement('textarea');
-      tempInput.value = contact.name;
-      document.body.appendChild(tempInput);
-      tempInput.select();
-      try { document.execCommand('copy'); } catch (_) {}
-      document.body.removeChild(tempInput);
-
-      showToast(`📋 已複製「${contact.name}」，請在 LINE 搜尋欄貼上並撥打通話`);
-      setTimeout(() => {
-        window.open('https://line.me/R/', '_blank', 'noopener,noreferrer');
-      }, 350);
-    }
-
-    function formatNowStamp() {
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    }
-
-    function scrollToNewContactForm() {
-      if (editingContactId !== null) {
-        editingContactId = null;
-        resetDraftContactLocation(null);
-        openModule('contacts');
-      }
-      const formBox = document.getElementById('contact-form-box');
-      if (formBox) {
-        formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        setTimeout(() => {
-          document.getElementById('new-contact-name')?.focus();
-        }, 280);
-      }
-    }
-
-    function renderContactsModuleHTML() {
-      const navApp = appState.navApp === 'google' ? 'google' : 'apple';
-      const callApp = appState.callApp === 'line' ? 'line' : 'phone';
-      const listHTML = appState.contacts.map(c => {
-        const phoneLink = String(c.phone || '').replace(/[^+\d]/g, '');
-        const color = CONTACT_COLORS.some(option => option.value === c.color)
-          ? c.color
-          : CONTACT_COLORS[3].value;
-        const encodedPhone = encodeURIComponent(phoneLink);
-        const navUrl = getContactNavUrl(c);
-        const hasLoc = Boolean(navUrl);
-        const hasLine = Boolean(String(c.lineId || '').trim());
-        const emergency = isEmergencyHotline(c);
-        const hasCoords = c.lat !== null && c.lat !== undefined && c.lat !== '' && !Number.isNaN(Number(c.lat));
-        const methodBadge = c.locationMethod === 'checkin'
-          ? '📍 打卡'
-          : c.locationMethod === 'photo'
-            ? '📷 相片'
-            : c.locationMethod === 'address'
-              ? '🏠 住址'
-              : '';
-        const locationDisplay = String(c.address || '').trim()
-          || (hasCoords ? `GPS：${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}` : '');
-
-        // 主操作列：緊急專線一律維持一般電話；一般聯絡人依「預設通話方式」切換 LINE 或一般電話
-        let primaryActionsHTML = '';
-        if (emergency && !hasLoc) {
-          primaryActionsHTML = `
-            <div class="grid grid-cols-2 gap-2.5">
-              <a href="tel:${encodedPhone}" aria-label="撥打${escapeHTML(c.name)}"
-                class="h-12 px-3 rounded-xl bg-white text-gray-950 font-black text-lg shadow active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap">
-                <span>📞</span><span>立即撥打</span>
-              </a>
-              <a href="sms:${encodedPhone}" aria-label="傳簡訊給${escapeHTML(c.name)}"
-                class="h-12 px-3 rounded-xl bg-[#DBEAFE] text-blue-950 font-black text-lg shadow active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap">
-                <span>💬</span><span>緊急簡訊</span>
-              </a>
-            </div>
-          `;
-        } else if (callApp === 'line' && !emergency) {
-          primaryActionsHTML = `
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" onclick="openLineCallForContact(${Number(c.id)})" aria-label="用LINE聯絡${escapeHTML(c.name)}"
-                class="h-12 px-2 rounded-xl bg-[#06C755] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                <span>💚</span><span>LINE</span>
-              </button>
-              <a href="tel:${encodedPhone}" aria-label="改用一般電話撥打${escapeHTML(c.name)}"
-                class="h-12 px-2 rounded-xl bg-white text-gray-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                <span>📞</span><span>電話</span>
-              </a>
-              ${hasLoc ? `
-                <a href="${navUrl}" target="_blank" rel="noopener noreferrer" aria-label="導航到${escapeHTML(c.name)}住處"
-                  class="h-12 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                  <span>🧭</span><span>導航</span>
-                </a>
-              ` : `
-                <button type="button" onclick="editContactItem(${Number(c.id)})"
-                  class="h-12 px-2 rounded-xl bg-black/20 border-2 border-dashed border-white/65 text-white font-black text-base active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                  <span>📍</span><span>設住處</span>
-                </button>
-              `}
-            </div>
-          `;
-        } else {
-          primaryActionsHTML = `
-            <div class="grid grid-cols-3 gap-2">
-              <a href="tel:${encodedPhone}" aria-label="撥打${escapeHTML(c.name)}"
-                class="h-12 px-2 rounded-xl bg-white text-gray-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                <span>📞</span><span>撥打</span>
-              </a>
-              <a href="sms:${encodedPhone}" aria-label="傳簡訊給${escapeHTML(c.name)}"
-                class="h-12 px-2 rounded-xl bg-[#DBEAFE] text-blue-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                <span>💬</span><span>簡訊</span>
-              </a>
-              ${hasLoc ? `
-                <a href="${navUrl}" target="_blank" rel="noopener noreferrer" aria-label="導航到${escapeHTML(c.name)}住處"
-                  class="h-12 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                  <span>🧭</span><span>導航</span>
-                </a>
-              ` : `
-                <button type="button" onclick="editContactItem(${Number(c.id)})"
-                  class="h-12 px-2 rounded-xl bg-black/20 border-2 border-dashed border-white/65 text-white font-black text-base active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                  <span>📍</span><span>設住處</span>
-                </button>
-              `}
-            </div>
-          `;
-        }
-
-        return `
-          <div class="p-4 rounded-2xl bg-gradient-to-r ${color} text-white shadow-md space-y-2.5">
-            <!-- 頂部：分類徽章 + 姓名電話 + 右側住處相片縮圖 -->
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-xs font-black bg-black/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">${escapeHTML(c.role || '親友聯絡')}</span>
-                  ${hasLine ? `<span class="text-xs font-black bg-[#06C755] text-white px-2.5 py-0.5 rounded-full whitespace-nowrap">💚 已綁定 LINE</span>` : ''}
-                  ${methodBadge ? `<span class="text-xs font-black bg-white/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">${methodBadge}${c.locationUpdatedAt ? ` · ${escapeHTML(c.locationUpdatedAt)}` : ''}</span>` : ''}
-                </div>
-                <h4 class="text-xl font-black mt-1 truncate">${escapeHTML(c.name)}</h4>
-                <p class="text-lg font-bold tracking-wide opacity-95">${escapeHTML(c.phone)}</p>
-              </div>
-              ${c.photoThumb ? `
-                <button type="button" onclick="openContactPhotoPreview(${Number(c.id)})" aria-label="查看${escapeHTML(c.name)}住處相片"
-                  class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-white/80 shadow shrink-0 active:scale-95 transition">
-                  <img src="${c.photoThumb}" alt="住處縮圖" class="w-full h-full object-cover" />
-                </button>
-              ` : ''}
-            </div>
-
-            <!-- 住處資訊：僅在已設定時精簡顯示，未設定時不佔用多餘高度 -->
-            ${hasLoc ? `
-              <div class="px-3 py-2 rounded-xl bg-black/20 text-sm space-y-1">
-                <p class="font-bold leading-snug break-words">🏡 ${escapeHTML(locationDisplay)}</p>
-                ${c.landmarkNote ? `<p class="text-xs font-bold text-amber-200">💡 備註：${escapeHTML(c.landmarkNote)}</p>` : ''}
-              </div>
-            ` : ''}
-
-            <!-- 三大主要快捷按鈕 -->
-            ${primaryActionsHTML}
-
-            <!-- 次要操作列：放大點擊區方便長輩操作，無重複按鈕 -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/20">
-              <div class="flex flex-wrap items-center gap-1.5">
-                ${hasLoc ? `
-                  <button type="button" onclick="shareContactLocation(${Number(c.id)})" class="px-3 py-1.5 rounded-xl bg-black/25 font-bold text-sm active:scale-95 whitespace-nowrap">📤 分享住處</button>
-                  <button type="button" onclick="createVisitScheduleFromContact(${Number(c.id)})" class="px-3 py-1.5 rounded-xl bg-black/25 font-bold text-sm active:scale-95 whitespace-nowrap">📅 建提醒</button>
-                ` : ''}
-              </div>
-              <div class="flex items-center gap-2 ml-auto">
-                <button type="button" onclick="editContactItem(${Number(c.id)})" class="px-3.5 py-1.5 rounded-xl bg-black/25 font-bold text-sm active:scale-95 whitespace-nowrap">編輯</button>
-                <button type="button" onclick="deleteContactItem(${Number(c.id)})" class="px-3.5 py-1.5 rounded-xl bg-red-950/40 font-bold text-sm active:scale-95 whitespace-nowrap">刪除</button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      const editingContact = appState.contacts.find(c => Number(c.id) === Number(editingContactId));
-      const formName = editingContact ? escapeHTML(editingContact.name) : '';
-      const formRole = editingContact ? escapeHTML(editingContact.role || '親友聯絡') : '親友聯絡';
-      const formPhone = editingContact ? escapeHTML(editingContact.phone) : '';
-      const formLineId = editingContact ? escapeHTML(editingContact.lineId || '') : '';
-      const formAddress = editingContact ? escapeHTML(editingContact.address || '') : '';
-      const formLandmark = editingContact ? escapeHTML(editingContact.landmarkNote || '') : '';
-      const formColor = editingContact && CONTACT_COLORS.some(option => option.value === editingContact.color)
-        ? editingContact.color
-        : CONTACT_COLORS[3].value;
-
-      const hasDraftCoords = draftContactLocation.lat !== null && draftContactLocation.lng !== null;
-      const draftStatusText = hasDraftCoords
-        ? `${draftContactLocation.method === 'checkin' ? '📍 已打卡定位' : draftContactLocation.method === 'photo' ? '📷 已讀取相片座標' : '📌 已記錄座標'}（${Number(draftContactLocation.lat).toFixed(5)}, ${Number(draftContactLocation.lng).toFixed(5)}）`
-        : '尚未綁定 GPS 座標（可直接輸入下方住址，或用打卡／相片自動帶入）';
-
-      return `
-        <!-- 頂部工具列：預設通話方式 + 預設地圖切換 + 快速新增按鈕 -->
-        <div class="space-y-2.5">
-          <div class="p-3 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-2">
-            <span class="text-sm sm:text-base font-black whitespace-nowrap shrink-0">📞 預設通話</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="setContactCallApp('phone')"
-                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${callApp === 'phone' ? 'bg-white text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
-                一般電話
-              </button>
-              <button type="button" onclick="setContactCallApp('line')"
-                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${callApp === 'line' ? 'bg-[#06C755] text-white shadow' : 'bg-white/10 text-slate-300'}">
-                💚 LINE通話
-              </button>
-            </div>
-          </div>
-
-          <div class="p-3 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-2">
-            <span class="text-sm sm:text-base font-black whitespace-nowrap shrink-0">🧭 預設地圖</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="setContactNavApp('apple')"
-                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${navApp === 'apple' ? 'bg-white text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
-                Apple地圖
-              </button>
-              <button type="button" onclick="setContactNavApp('google')"
-                class="px-3 py-2 rounded-xl text-sm font-black whitespace-nowrap transition ${navApp === 'google' ? 'bg-[#38BDF8] text-slate-950 shadow' : 'bg-white/10 text-slate-300'}">
-                Google地圖
-              </button>
-            </div>
-          </div>
-
-          <button type="button" onclick="scrollToNewContactForm()"
-            class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#EC4899] to-[#F43F5E] text-white font-black text-lg shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2 whitespace-nowrap">
-            <span>＋</span><span>新增聯絡人 / 設定住處</span>
-          </button>
-        </div>
-
-        <div class="space-y-3">
-          ${listHTML || '<p class="text-center py-6 opacity-70 font-bold">目前沒有聯絡人，新增一位吧！</p>'}
-        </div>
-
-        <!-- 新增 / 編輯聯絡人與三種住處設定表單 -->
-        <div id="contact-form-box" class="pt-4 border-t border-white/15 space-y-3.5">
-          <p class="text-lg font-black">${editingContact ? `✏️ 編輯「${escapeHTML(editingContact.name)}」資料與住處` : '➕ 新增常用聯絡人與住處'}</p>
-          
-          <div class="grid grid-cols-2 gap-2">
-            <input id="new-contact-name" type="text" placeholder="姓名或稱謂（如：大伯）" value="${formName}"
-              class="min-w-0 px-3.5 py-3 rounded-xl bg-black/30 border border-white/20 text-base font-bold" />
-            <input id="new-contact-role" type="text" placeholder="分類（如：家人）" value="${formRole}"
-              class="min-w-0 px-3.5 py-3 rounded-xl bg-black/30 border border-white/20 text-base font-bold" />
-            <input id="new-contact-phone" type="tel" inputmode="tel" placeholder="電話號碼" value="${formPhone}"
-              class="min-w-0 px-3.5 py-3 rounded-xl bg-black/30 border border-white/20 text-base font-bold" />
-            <select id="new-contact-color" aria-label="聯絡人卡片顏色"
-              class="min-w-0 px-3.5 py-3 rounded-xl bg-[#282B3A] border border-white/20 text-base font-bold">
-              ${CONTACT_COLORS.map(option => `<option value="${option.value}" ${option.value === formColor ? 'selected' : ''}>${option.label}</option>`).join('')}
-            </select>
-            <div class="col-span-2 space-y-1 pt-1">
-              <label for="new-contact-lineid" class="block text-sm font-black text-[#4ADE80]">💚 LINE ID 或 LINE 個人連結（選填，免打字可直接貼上）</label>
-              <input id="new-contact-lineid" type="text" placeholder="貼上 line.me 連結或輸入 LINE ID" value="${formLineId}"
-                class="w-full px-3.5 py-3 rounded-xl bg-black/30 border border-[#06C755]/45 text-base font-bold" />
-              <p class="text-xs opacity-80 leading-relaxed">
-                若未填寫，切換為「LINE通話」點擊聯絡時，會自動複製姓名並開啟 LINE 方便搜尋撥打。
-              </p>
-            </div>
-          </div>
-
-          <!-- 住處設定區塊（三種方式：1.打卡 2.住址 3.相片） -->
-          <div class="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-400/35 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-base font-black text-purple-200">🏡 住處位置設定</span>
-              ${(hasDraftCoords || draftContactLocation.photoThumb) ? `
-                <button type="button" onclick="clearDraftContactLocation()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-red-500/25 text-red-200 whitespace-nowrap">
-                  清除定位/相片
-                </button>
-              ` : ''}
-            </div>
-
-            <!-- 方式一：打卡設定 & 方式三：相片設定按鈕 -->
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="checkInContactLocation()"
-                class="py-3 px-2.5 rounded-xl bg-[#10B981] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-                <span>📍</span><span>現場打卡</span>
-              </button>
-              <label class="py-3 px-2.5 rounded-xl bg-[#3B82F6] text-white font-black text-base shadow active:scale-95 transition flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-                <span>📷</span><span>選相片定位</span>
-                <input id="new-contact-photo-input" type="file" accept="image/*" onchange="handleContactPhotoSelect(event)" class="hidden" />
-              </label>
-            </div>
-
-            <!-- 定位狀態提示與相片縮圖預覽 -->
-            <div class="flex items-center gap-3 p-2.5 rounded-xl bg-black/25">
-              ${draftContactLocation.photoThumb ? `
-                <img src="${draftContactLocation.photoThumb}" alt="已選住處相片" class="w-14 h-14 rounded-xl object-cover border border-white/30 shrink-0" />
-              ` : ''}
-              <p id="draft-location-status" class="text-sm font-bold leading-snug text-slate-200">${draftStatusText}</p>
-            </div>
-
-            <!-- 方式二：住址所在位置輸入 -->
-            <div class="space-y-1.5">
-              <label for="new-contact-address" class="block text-sm font-black text-slate-200">🏠 住址位置（可直接輸入或由打卡／相片自動帶入）</label>
-              <input id="new-contact-address" type="text" placeholder="輸入完整住址或地標（如：高雄市鳳山區...）" value="${formAddress}"
-                class="w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/20 text-base font-bold" />
-            </div>
-
-            <!-- 額外貼心功能：門牌 / 巷口 / 停車備註 -->
-            <div class="space-y-1.5">
-              <label for="new-contact-landmark" class="block text-sm font-black text-slate-200">💡 門牌 / 巷口 / 停車備註（選填）</label>
-              <input id="new-contact-landmark" type="text" placeholder="如：藍色鐵門、門口可臨停、從7-11巷子轉入" value="${formLandmark}"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/20 text-sm font-bold" />
-            </div>
-          </div>
-
-          <div class="flex gap-2">
-            <button type="button" onclick="addContactItem()" class="flex-1 px-4 py-3.5 rounded-xl bg-[#EC4899] text-white font-black text-lg active:scale-[0.98]">
-              ${editingContact ? '儲存聯絡人與住處' : '加入聯絡人'}
-            </button>
-            ${editingContact ? '<button type="button" onclick="cancelEditContact()" class="px-4 py-3.5 rounded-xl bg-white/15 font-bold whitespace-nowrap">取消</button>' : ''}
-          </div>
-          <p class="text-xs opacity-75 leading-relaxed">
-            提示：iPhone 相簿原圖通常包含拍攝地點 GPS；若相片經 LINE 傳送被清除座標，仍會保留門牌外觀縮圖供抵達時辨認。
-          </p>
-        </div>
-      `;
-    }
-
-    // 方式一：現場打卡定位（GPS + 自動反查中文住址）
-    function checkInContactLocation() {
-      if (!navigator.geolocation) {
-        showToast('此裝置或瀏覽器不支援定位功能');
-        return;
-      }
-      const statusEl = document.getElementById('draft-location-status');
-      if (statusEl) statusEl.textContent = '📡 正在取得目前 GPS 位置，請稍候...';
-      showToast('正在定位目前所在位置...');
-
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = Number(pos.coords.latitude.toFixed(6));
-          const lng = Number(pos.coords.longitude.toFixed(6));
-          const stamp = formatNowStamp();
-
-          draftContactLocation.lat = lat;
-          draftContactLocation.lng = lng;
-          draftContactLocation.method = 'checkin';
-          draftContactLocation.updatedAt = stamp;
-
-          if (statusEl) {
-            statusEl.textContent = `📍 已打卡定位（${lat.toFixed(5)}, ${lng.toFixed(5)}），正在查詢路名住址...`;
-          }
-
-          const addrInput = document.getElementById('new-contact-address');
-          const resolvedAddr = await reverseGeocodeCoords(lat, lng);
-          if (resolvedAddr && addrInput) {
-            addrInput.value = resolvedAddr;
-          }
-          if (statusEl) {
-            statusEl.textContent = `📍 已打卡定位（${lat.toFixed(5)}, ${lng.toFixed(5)}）`;
-          }
-          showToast('📍 已完成現場打卡並帶入位置！');
-        },
-        (err) => {
-          const msg = err && err.code === 1
-            ? '定位權限被拒絕，請至 iPhone 設定開啟 Safari 位置權限'
-            : '無法取得目前定位，請確認已開啟 GPS 並在戶外或窗邊重試';
-          if (statusEl) statusEl.textContent = `⚠️ ${msg}`;
-          showToast(msg);
-        },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-      );
-    }
-
-    // 方式三：選取相片讀取 EXIF GPS 座標並產生壓縮縮圖
-    async function handleContactPhotoSelect(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-
-      const statusEl = document.getElementById('draft-location-status');
-      if (statusEl) statusEl.textContent = '📷 正在讀取相片拍攝地點與製作縮圖...';
-
-      try {
-        // 1. 產生輕量壓縮縮圖（避免塞爆 localStorage）
-        const thumbDataUrl = await createCompressedThumbnail(file, 360, 0.72);
-        draftContactLocation.photoThumb = thumbDataUrl;
-
-        // 2. 讀取 EXIF GPS 資訊
-        let gps = null;
-        if (window.exifr && typeof window.exifr.gps === 'function') {
-          gps = await window.exifr.gps(file);
-        }
-
-        if (gps && typeof gps.latitude === 'number' && typeof gps.longitude === 'number'
-            && !Number.isNaN(gps.latitude) && !Number.isNaN(gps.longitude)) {
-          const lat = Number(gps.latitude.toFixed(6));
-          const lng = Number(gps.longitude.toFixed(6));
-          draftContactLocation.lat = lat;
-          draftContactLocation.lng = lng;
-          draftContactLocation.method = 'photo';
-          draftContactLocation.updatedAt = formatNowStamp();
-
-          const addrInput = document.getElementById('new-contact-address');
-          const resolvedAddr = await reverseGeocodeCoords(lat, lng);
-          if (resolvedAddr && addrInput) {
-            addrInput.value = resolvedAddr;
-          }
-          showToast('📷 成功從相片讀取住處位置！');
-        } else {
-          if (!draftContactLocation.method) {
-            draftContactLocation.method = 'address';
-          }
-          showToast('已儲存住處外觀相片（此相片無 GPS，請補充下方住址）');
-        }
-
-        refreshContactFormPreviewOnly();
-      } catch (err) {
-        console.error('解析相片失敗:', err);
-        showToast('讀取相片時發生錯誤，請改用打卡或輸入住址');
-      }
-    }
-
-    function refreshContactFormPreviewOnly() {
-      const nameVal = document.getElementById('new-contact-name')?.value || '';
-      const roleVal = document.getElementById('new-contact-role')?.value || '';
-      const phoneVal = document.getElementById('new-contact-phone')?.value || '';
-      const lineIdVal = document.getElementById('new-contact-lineid')?.value || '';
-      const colorVal = document.getElementById('new-contact-color')?.value || '';
-      const addrVal = document.getElementById('new-contact-address')?.value || '';
-      const landmarkVal = document.getElementById('new-contact-landmark')?.value || '';
-
-      openModule('contacts');
-
-      if (document.getElementById('new-contact-name')) document.getElementById('new-contact-name').value = nameVal;
-      if (document.getElementById('new-contact-role')) document.getElementById('new-contact-role').value = roleVal;
-      if (document.getElementById('new-contact-phone')) document.getElementById('new-contact-phone').value = phoneVal;
-      if (document.getElementById('new-contact-lineid')) document.getElementById('new-contact-lineid').value = lineIdVal;
-      if (document.getElementById('new-contact-color') && colorVal) document.getElementById('new-contact-color').value = colorVal;
-      if (document.getElementById('new-contact-address')) document.getElementById('new-contact-address').value = addrVal;
-      if (document.getElementById('new-contact-landmark')) document.getElementById('new-contact-landmark').value = landmarkVal;
-
-      const formBox = document.getElementById('contact-form-box');
-      if (formBox) formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function clearDraftContactLocation() {
-      resetDraftContactLocation(null);
-      refreshContactFormPreviewOnly();
-      showToast('已清除定位座標與相片');
-    }
-
-    // 反向地理編碼：將經緯度轉為台灣習慣的繁體中文地址
-    async function reverseGeocodeCoords(lat, lng) {
-      try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=zh-TW`;
-        const res = await fetch(url);
-        if (!res.ok) return '';
-        const data = await res.json();
-        if (!data) return '';
-        if (data.address) {
-          const a = data.address;
-          const parts = [
-            a.city || a.county || '',
-            a.suburb || a.town || a.district || '',
-            a.village || a.neighbourhood || '',
-            a.road || '',
-            a.house_number ? `${a.house_number}號` : ''
-          ].filter(Boolean);
-          if (parts.length >= 2) return parts.join('');
-        }
-        return data.display_name || '';
-      } catch (_) {
-        return '';
-      }
-    }
-
-    // 前端壓縮相片為小尺寸 JPEG DataURL（確保 localStorage 長久穩定）
-    function createCompressedThumbnail(file, maxEdge = 360, quality = 0.72) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            let w = img.width;
-            let h = img.height;
-            if (w > maxEdge || h > maxEdge) {
-              if (w >= h) {
-                h = Math.round((h * maxEdge) / w);
-                w = maxEdge;
-              } else {
-                w = Math.round((w * maxEdge) / h);
-                h = maxEdge;
-              }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', quality));
-          };
-          img.onerror = reject;
-          img.src = e.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function openContactPhotoPreview(id) {
-      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
-      if (!contact || !contact.photoThumb) return;
-      document.getElementById('photo-preview-title').textContent = `🏡 ${contact.name} 的住處相片`;
-      document.getElementById('photo-preview-img').src = contact.photoThumb;
-      const details = [contact.address, contact.landmarkNote ? `備註：${contact.landmarkNote}` : ''].filter(Boolean).join(' ｜ ');
-      document.getElementById('photo-preview-note').textContent = details || '住處地標參考相片';
-      openModal('photo-preview-modal');
-    }
-
-    // 貼心功能 1：一鍵分享聯絡人住處與地圖連結給家人或司機
-    async function shareContactLocation(id) {
-      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
-      if (!contact) return;
-      const navUrl = getContactNavUrl(contact);
-      const lines = [
-        `🏡 【${contact.name}】住處位置`,
-        contact.address ? `地址：${contact.address}` : '',
-        (contact.lat && contact.lng) ? `座標：${Number(contact.lat).toFixed(6)}, ${Number(contact.lng).toFixed(6)}` : '',
-        contact.landmarkNote ? `備註：${contact.landmarkNote}` : '',
-        navUrl ? `地圖導航：${navUrl}` : ''
-      ].filter(Boolean).join('\n');
-
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: `${contact.name}的住處`, text: lines });
-          return;
-        } catch (_) {}
-      }
-
-      const tempInput = document.createElement('textarea');
-      tempInput.value = lines;
-      document.body.appendChild(tempInput);
-      tempInput.select();
-      try {
-        document.execCommand('copy');
-        showToast(`📋 已複製「${contact.name}」住處與導航連結！`);
-      } catch (_) {
-        showToast('複製失敗，請手動長按複製');
-      }
-      document.body.removeChild(tempInput);
-    }
-
-    // 貼心功能 2：一鍵從聯絡人住處建立「拜訪／接送」家庭提醒
-    function createVisitScheduleFromContact(id) {
-      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
-      if (!contact) return;
-      editingScheduleId = null;
-      scheduleFormOpen = true;
-      openModule('schedule');
-      const titleInput = document.getElementById('new-sch-title');
-      if (titleInput) {
-        const place = contact.address ? `（${contact.address}）` : '';
-        titleInput.value = `前往 ${contact.name} 住處${place}`;
-        titleInput.focus();
-      }
-      showToast(`已帶入「${contact.name}」住處，請設定日期時間`);
-    }
-
-    function addContactItem() {
-      const name = document.getElementById('new-contact-name').value.trim();
-      const role = document.getElementById('new-contact-role').value.trim() || '親友聯絡';
-      const phone = document.getElementById('new-contact-phone').value.trim();
-      const lineId = document.getElementById('new-contact-lineid')?.value.trim() || '';
-      const color = document.getElementById('new-contact-color').value;
-      const address = document.getElementById('new-contact-address').value.trim();
-      const landmarkNote = document.getElementById('new-contact-landmark').value.trim();
-
-      if (!name || !phone) {
-        showToast('請輸入聯絡人姓名和電話');
-        return;
-      }
-
-      const hasCoords = draftContactLocation.lat !== null && draftContactLocation.lng !== null;
-      const locationMethod = hasCoords
-        ? (draftContactLocation.method || 'checkin')
-        : (address ? 'address' : '');
-      const locationUpdatedAt = (hasCoords || address)
-        ? (draftContactLocation.updatedAt || formatNowStamp())
-        : '';
-
-      const locationPayload = {
-        address,
-        landmarkNote,
-        lat: hasCoords ? draftContactLocation.lat : null,
-        lng: hasCoords ? draftContactLocation.lng : null,
-        locationMethod,
-        locationUpdatedAt,
-        photoThumb: draftContactLocation.photoThumb || ''
-      };
-
-      if (editingContactId !== null) {
-        const contact = appState.contacts.find(c => Number(c.id) === Number(editingContactId));
-        if (contact) Object.assign(contact, { name, role, phone, lineId, color, ...locationPayload });
-        editingContactId = null;
-        resetDraftContactLocation(null);
-        saveState();
-        openModule('contacts');
-        showToast('聯絡人與住處資料已更新');
-        return;
-      }
-
-      appState.contacts.push({ id: Date.now(), name, role, phone, lineId, color, ...locationPayload });
-      resetDraftContactLocation(null);
-      saveState();
-      openModule('contacts');
-      showToast(`已新增聯絡人：${name}`);
-    }
-
-    function editContactItem(id) {
-      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
-      if (!contact) return;
-      editingContactId = id;
-      resetDraftContactLocation(contact);
-      openModule('contacts');
-      const formBox = document.getElementById('contact-form-box');
-      if (formBox) formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function cancelEditContact() {
-      editingContactId = null;
-      resetDraftContactLocation(null);
-      openModule('contacts');
-    }
-
-    function deleteContactItem(id) {
-      const contact = appState.contacts.find(c => Number(c.id) === Number(id));
-      if (!contact) return;
-      if (!confirm(`確定要刪除「${contact.name}」嗎？`)) return;
-      if (Number(editingContactId) === Number(id)) {
-        editingContactId = null;
-        resetDraftContactLocation(null);
-      }
-      appState.contacts = appState.contacts.filter(c => Number(c.id) !== Number(id));
-      saveState();
-      openModule('contacts');
-      showToast(`已刪除聯絡人：${contact.name}`);
-    }
-
-    /**
-     * ============================================================================
-     * 未來擴充模組中心 (Plugin Architecture)
-     * ============================================================================
-     */
-    // 功能中心：功能開關只控制首頁是否顯示，停用時保留該功能的所有資料。
-    let openPluginFormKey = '';
-    let editingPluginEntry = null;
-
-    function renderPluginToggles() {
-      const container = document.getElementById('plugin-toggles-list');
-      const entries = Object.entries(appState.plugins);
-      const active = entries.filter(([, plugin]) => plugin.enabled);
-      const available = entries.filter(([, plugin]) => !plugin.enabled);
-      const renderGroup = (title, list, emptyText) => `
-        <section class="space-y-3">
-          <h4 class="text-lg font-black">${title} <span class="text-sm opacity-70">${list.length}</span></h4>
-          ${list.length ? list.map(([key, p]) => `
-            <div class="p-4 rounded-2xl border border-white/15 bg-white/5 flex items-center justify-between gap-3">
-              <div class="flex items-start gap-3 min-w-0">
-                <span class="text-3xl shrink-0">${escapeHTML(p.icon || '✨')}</span>
-                <div class="min-w-0">
-                  <h5 class="text-lg font-black">${escapeHTML(p.title || key)}</h5>
-                  <p class="text-base leading-snug mt-1" style="color: var(--text-muted);">${escapeHTML(p.desc || '')}</p>
-                  <p class="text-sm mt-1 font-bold ${p.enabled ? 'text-emerald-300' : 'text-amber-200'}">${p.enabled ? '已啟用：可在首頁管理資料' : '尚未啟用'}</p>
-                </div>
-              </div>
-              <button onclick="togglePlugin('${key}')" class="px-4 py-3 rounded-2xl font-black text-base shrink-0 transition active:scale-95 ${p.enabled ? 'bg-slate-700 text-white' : 'bg-emerald-600 text-white shadow-md'}">
-                ${p.enabled ? '停用' : '啟用'}
-              </button>
-            </div>`).join('') : `<p class="text-base opacity-70">${emptyText}</p>`}
-        </section>`;
-
-      container.innerHTML = renderGroup('已啟用功能', active, '目前沒有啟用的擴充功能。')
-        + renderGroup('可開啟功能', available, '所有功能都已啟用。');
-    }
-
-    function togglePlugin(key) {
-      if (!appState.plugins[key]) return;
-      appState.plugins[key].enabled = !appState.plugins[key].enabled;
-      saveState();
-      renderPluginToggles();
-      const p = appState.plugins[key];
-      showToast(p.enabled ? `已啟用「${p.title}」` : `已停用「${p.title}」，資料仍會保留`);
-    }
-
-    function renderActivePlugins() {
-      const section = document.getElementById('active-plugins-section');
-      const container = document.getElementById('active-plugins-container');
-      const activeKeys = Object.keys(appState.plugins).filter(key => appState.plugins[key].enabled);
-      if (!activeKeys.length) {
-        section.classList.add('hidden');
-        container.innerHTML = '';
-        return;
-      }
-      section.classList.remove('hidden');
-      container.innerHTML = activeKeys.map(key => renderPluginCard(key, appState.plugins[key])).join('');
-    }
-
-    const PLUGIN_SHORT_HINTS = {
-      medication: '每日早晚用藥與服用紀錄',
-      utilities: '水電帳單到期日與繳費追蹤',
-      travel: '家庭出遊行李與分工清單',
-      mealplan: '每日三餐菜單與採買一鍵加入',
-      karaoke: '拿手歌單、升調與快速找歌'
-    };
-
-    const PLUGIN_ADD_LABELS = {
-      medication: '＋ 新增用藥提醒',
-      utilities: '＋ 新增帳單紀錄',
-      travel: '＋ 建立新旅程',
-      mealplan: '＋ 新增今日菜單',
-      karaoke: '＋ 新增拿手歌曲'
-    };
-
-    function renderPluginCard(key, plugin) {
-      const collection = key === 'utilities' ? (plugin.bills || [])
-        : key === 'mealplan' ? (plugin.meals || [])
-          : key === 'travel' ? (plugin.trips || [])
-            : key === 'karaoke' ? (plugin.songs || [])
-              : (plugin.medications || []);
-      const countLabel = key === 'utilities' ? `未繳 ${collection.filter(item => !item.paid).length} 筆`
-        : key === 'mealplan' ? `已安排 ${collection.length} 餐`
-          : key === 'travel' ? `共 ${collection.length} 趟旅程`
-            : key === 'karaoke' ? `共收錄 ${collection.length} 首拿手歌`
-              : `已記錄 ${collection.length} 種用藥`;
-      const shortHint = PLUGIN_SHORT_HINTS[key] || plugin.desc || '';
-      const addBtnLabel = PLUGIN_ADD_LABELS[key] || '＋ 新增一筆';
-      const collapsed = isPluginCollapsed(key);
-      return `
-        <article class="rounded-3xl p-5 bg-gradient-to-r ${plugin.color} text-white shadow-lg border border-white/20 space-y-4 transition-all">
-          <!-- 卡片標題列：橫向完整展開不硬拆字，整塊可點擊展開／收合，右側單一高對比按鈕 -->
-          <div onclick="togglePluginCollapse('${key}')" role="button" tabindex="0" aria-expanded="${!collapsed}"
-            class="flex items-center justify-between gap-3 cursor-pointer select-none">
-            <div class="flex items-center gap-3.5 min-w-0 flex-1">
-              <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl shrink-0 shadow-inner">
-                ${escapeHTML(plugin.icon || '✨')}
-              </div>
-              <div class="min-w-0 flex-1">
-                <h3 class="text-xl sm:text-2xl font-black leading-snug tracking-wide break-words">
-                  ${escapeHTML(plugin.title || key)}
-                </h3>
-                <p class="text-base font-bold text-white/95 mt-1 leading-snug">
-                  <span class="inline-block px-2.5 py-0.5 rounded-lg bg-black/25 mr-1.5">${countLabel}</span><span>${escapeHTML(shortHint)}</span>
-                </p>
-              </div>
-            </div>
-            <button type="button" onclick="event.stopPropagation(); togglePluginCollapse('${key}')"
-              class="px-4 py-3 min-h-[48px] rounded-2xl font-black text-base sm:text-lg whitespace-nowrap shrink-0 shadow transition active:scale-95 ${collapsed ? 'bg-white text-slate-950' : 'bg-black/30 text-white border border-white/30'}">
-              ${collapsed ? '查看 ▾' : '收合 ▴'}
-            </button>
-          </div>
-
-          ${collapsed ? '' : `
-            <div class="pt-3 border-t border-white/20 space-y-3.5">
-              <button type="button" onclick="togglePluginForm('${key}')"
-                class="w-full py-3.5 px-4 rounded-2xl font-black text-lg shadow-md transition active:scale-[0.98] flex items-center justify-center gap-2 ${openPluginFormKey === key ? 'bg-black/35 text-white border border-white/30' : 'bg-white text-slate-950'}">
-                ${openPluginFormKey === key ? '✕ 取消新增' : addBtnLabel}
-              </button>
-              ${renderPluginFeature(key, plugin)}
-              ${renderLegacyPluginNotes(key, plugin)}
-            </div>
-          `}
-        </article>`;
-    }
-
-    function renderLegacyPluginNotes(key, plugin) {
-      const notes = Array.isArray(plugin.legacyNotes) ? plugin.legacyNotes : [];
-      if (!notes.length) return '';
-      return `<details class="rounded-2xl bg-black/15 p-3"><summary class="cursor-pointer font-bold text-sm">舊版備註 ${notes.length} 項（保留供查看）</summary><ul class="space-y-2 mt-3">${notes.map((note, index) => `<li class="flex items-start justify-between gap-2 text-sm"><span>${escapeHTML(note)}</span><button onclick="deleteLegacyPluginNote('${key}',${index})" class="px-2 py-1 rounded-lg bg-black/25 font-bold shrink-0">移除</button></li>`).join('')}</ul></details>`;
-    }
-
-    function renderPluginFeature(key, plugin) {
-      if (key === 'utilities') return renderBillsFeature(plugin);
-      if (key === 'mealplan') return renderMealFeature(plugin);
-      if (key === 'travel') return renderTravelFeature(plugin);
-      if (key === 'medication') return renderMedicationFeature(plugin);
-      if (key === 'karaoke') return renderKaraokeFeature(plugin);
-      return '<p class="text-base">此功能尚未提供管理畫面。</p>';
-    }
-
-    function pluginFormIsOpen(key) {
-      return openPluginFormKey === key;
-    }
-
-    function pluginEntryBeingEdited(key) {
-      if (!editingPluginEntry || editingPluginEntry.key !== key) return null;
-      const plugin = appState.plugins[key];
-      const list = key === 'utilities' ? plugin.bills
-        : key === 'mealplan' ? plugin.meals
-          : key === 'travel' ? plugin.trips
-            : key === 'karaoke' ? plugin.songs
-              : plugin.medications;
-      return list.find(item => Number(item.id) === Number(editingPluginEntry.id)) || null;
-    }
-
-    function renderBillsFeature(plugin) {
-      const bills = [...(plugin.bills || [])].sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
-      const list = bills.length ? bills.map(bill => {
-        const due = bill.dueDate ? formatPluginDate(bill.dueDate) : '尚未設定到期日';
-        const status = bill.paid ? '已繳清' : bill.dueDate && bill.dueDate < localDateKey() ? '已逾期' : '待繳';
-        const history = Array.isArray(bill.history) ? bill.history : [];
-        const historyHTML = history.length ? `<details class="text-sm"><summary class="cursor-pointer font-bold">繳費紀錄 ${history.length} 筆</summary><ul class="mt-2 space-y-1">${history.map(record => `<li>到期日 ${formatPluginDate(record.dueDate || '')} · 已繳 ${record.paidAt ? formatPluginDate(record.paidAt.slice(0, 10)) : ''}${record.amount ? ` · NT$ ${Number(record.amount).toLocaleString('zh-TW')}` : ''}</li>`).join('')}</ul></details>` : '';
-        return `<div class="rounded-2xl bg-black/15 p-3 space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-lg font-black break-words">${escapeHTML(bill.title)}</p><p class="text-base font-bold">${bill.amount ? `NT$ ${Number(bill.amount).toLocaleString('zh-TW')}` : '未填金額'} · ${due}</p><p class="text-base font-black ${status === '已逾期' ? 'text-red-100' : 'text-white'}">${status}${bill.repeat && bill.repeat !== 'none' ? ` · ${bill.repeat === 'monthly' ? '每月' : '每年'}` : ''}</p></div></div>${historyHTML}<div class="flex flex-wrap justify-end gap-2">${!bill.paid ? `<button onclick="addBillReminder(${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-sky-700 font-bold text-sm">加入提醒</button>` : ''}<button onclick="editPluginEntry('utilities',${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="toggleBillPaid(${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-emerald-700 font-bold text-sm">${bill.paid ? '取消繳清' : '標記已繳'}</button><button onclick="deletePluginEntry('utilities',${Number(bill.id)})" class="px-3 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除</button></div></div>`;
-      }).join('') : '<p class="text-base text-white/90">還沒有帳單，新增第一筆即可追蹤到期日。</p>';
-      const edit = pluginEntryBeingEdited('utilities');
-      const form = pluginFormIsOpen('utilities') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><h4 class="font-black">${edit ? '修改帳單' : '新增帳單'}</h4><input id="plugin-bill-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="帳單名稱（如：電費）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="grid grid-cols-2 gap-2"><input id="plugin-bill-amount" type="number" min="0" inputmode="numeric" value="${edit?.amount ?? ''}" placeholder="金額 NT$" class="min-w-0 w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-bill-due" type="date" value="${escapeHTML(edit?.dueDate || '')}" class="min-w-0 w-full px-2 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm"/></div><select id="plugin-bill-repeat" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"><option value="none" ${!edit?.repeat || edit.repeat === 'none' ? 'selected' : ''}>不重複</option><option value="monthly" ${edit?.repeat === 'monthly' ? 'selected' : ''}>每月重複</option><option value="yearly" ${edit?.repeat === 'yearly' ? 'selected' : ''}>每年重複</option></select><div class="flex gap-2"><button onclick="savePluginEntry('utilities')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增帳單'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
-      return `${form}<div class="space-y-2">${list}</div>`;
-    }
-
-    function renderMealFeature(plugin) {
-      const meals = [...(plugin.meals || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-      const list = meals.length ? meals.map(meal => `<div class="rounded-2xl bg-black/15 p-3 space-y-2"><div><p class="text-base font-bold">${meal.date ? formatPluginDate(meal.date) : '未設定日期'}</p><p class="text-lg font-black">${escapeHTML(meal.title)}</p>${meal.ingredients ? `<p class="text-sm text-white/90">食材：${escapeHTML(meal.ingredients)}</p>` : ''}${meal.done ? '<p class="text-sm font-bold text-emerald-100">已完成</p>' : ''}</div><div class="flex flex-wrap justify-end gap-2"><button onclick="addMealIngredientsToShopping(${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-emerald-700 font-bold text-sm">加入採買</button><button onclick="editPluginEntry('mealplan',${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="toggleMealDone(${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-sky-700 font-bold text-sm">${meal.done ? '取消完成' : '完成'}</button><button onclick="deletePluginEntry('mealplan',${Number(meal.id)})" class="px-3 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除</button></div></div>`).join('') : '<p class="text-base text-white/90">還沒有菜單，可以先安排今天或未來幾天的餐點。</p>';
-      const edit = pluginEntryBeingEdited('mealplan');
-      const form = pluginFormIsOpen('mealplan') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><h4 class="font-black">${edit ? '修改菜單' : '新增菜單'}</h4><input id="plugin-meal-date" type="date" value="${escapeHTML(edit?.date || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-meal-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="餐點名稱（如：番茄炒蛋）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><textarea id="plugin-meal-ingredients" rows="2" placeholder="食材，以逗號分開（如：番茄、雞蛋）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base">${escapeHTML(edit?.ingredients || '')}</textarea><div class="flex gap-2"><button onclick="savePluginEntry('mealplan')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增菜單'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
-      return `${form}<div class="space-y-2">${list}</div>`;
-    }
-
-    function renderTravelFeature(plugin) {
-      const trips = [...(plugin.trips || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-      const list = trips.length ? trips.map(trip => {
-        const items = Array.isArray(trip.items) ? trip.items : [];
-        const familyOptions = ['全家', ...(appState.contacts || []).filter(contact => !isEmergencyHotline(contact)).map(contact => contact.name)];
-        return `<div class="rounded-2xl bg-black/15 p-3 space-y-3"><div class="flex items-start justify-between gap-2"><div><p class="text-lg font-black">${escapeHTML(trip.title)}</p><p class="text-base font-bold">${trip.date ? `出發：${formatPluginDate(trip.date)}` : '日期待安排'} · 已打包 ${items.filter(item => item.done).length}/${items.length}</p></div><div class="flex flex-wrap justify-end gap-1"><button onclick="cloneTravelTrip(${Number(trip.id)})" class="px-2.5 py-2 rounded-xl bg-violet-700 font-bold text-sm">複製清單</button><button onclick="editPluginEntry('travel',${Number(trip.id)})" class="px-2.5 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="deletePluginEntry('travel',${Number(trip.id)})" class="px-2.5 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除旅程</button></div></div><div class="grid grid-cols-[1fr_auto] gap-2"><input id="trip-item-${Number(trip.id)}" type="text" placeholder="新增打包物品" class="min-w-0 px-3 py-2.5 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><button onclick="addTripItem(${Number(trip.id)})" class="px-3 py-2 rounded-xl bg-violet-700 font-bold">加入</button><select id="trip-assignee-${Number(trip.id)}" aria-label="負責家人" class="col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-950 text-white border border-white/30 text-base">${familyOptions.map(name => `<option value="${escapeHTML(name === '全家' ? '' : name)}">${escapeHTML(name)}</option>`).join('')}</select></div>${items.length ? `<ul class="space-y-2">${items.map(item => `<li class="flex items-center gap-2 rounded-xl bg-white/10 p-2"><button onclick="toggleTripItem(${Number(trip.id)},${Number(item.id)})" aria-label="${item.done ? '取消打包' : '標記已打包'}" class="w-8 h-8 rounded-lg border-2 border-white flex items-center justify-center font-black ${item.done ? 'bg-emerald-500' : ''}">${item.done ? '✓' : ''}</button><span class="flex-1 min-w-0 text-base font-bold ${item.done ? 'line-through opacity-70' : ''}">${escapeHTML(item.text)}<span class="block text-sm font-normal">負責：${escapeHTML(item.assignee || '全家')}</span></span><button onclick="editTripItem(${Number(trip.id)},${Number(item.id)})" class="px-2 py-1 rounded-lg bg-white/15 font-bold text-sm">改名</button><button onclick="editTripItemAssignment(${Number(trip.id)},${Number(item.id)})" class="px-2 py-1 rounded-lg bg-white/15 font-bold text-sm">改負責人</button><button onclick="deleteTripItem(${Number(trip.id)},${Number(item.id)})" class="px-2 py-1 rounded-lg bg-red-800 font-bold text-sm">刪除</button></li>`).join('')}</ul>` : '<p class="text-base">尚未加入打包項目。</p>'}</div>`;
-      }).join('') : '<p class="text-base text-white/90">還沒有旅程，新增旅程後就能建立專屬打包清單。</p>';
-      const edit = pluginEntryBeingEdited('travel');
-      const form = pluginFormIsOpen('travel') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><h4 class="font-black">${edit ? '修改旅程' : '新增旅程'}</h4><input id="plugin-trip-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="旅程名稱（如：台南週末旅行）" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-trip-date" type="date" value="${escapeHTML(edit?.date || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="flex gap-2"><button onclick="savePluginEntry('travel')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '建立旅程'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
-      return `${form}<div class="space-y-3">${list}</div>`;
-    }
-
-    function renderMedicationFeature(plugin) {
-      const meds = [...(plugin.medications || [])].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
-      const list = meds.length ? meds.map(med => {
-        const taken = medicationTakenToday(med);
-        const logs = (med.logs || []).slice(0, 10);
-        const history = logs.length ? `<details class="text-sm"><summary class="cursor-pointer font-bold">近期服用紀錄 ${logs.length} 筆</summary><ul class="mt-2 space-y-1">${logs.map(log => `<li>${formatPluginDate(log.date)} ${log.takenAt ? new Date(log.takenAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''} 已記錄</li>`).join('')}</ul></details>` : '';
-        return `<div class="rounded-2xl bg-black/15 p-3 space-y-2"><div><p class="text-lg font-black">${escapeHTML(med.name)}</p><p class="text-base font-bold">${escapeHTML(med.member || '家庭成員')} · ${escapeHTML(med.dose || '份量未填')} · ${escapeHTML(med.time || '時間未填')}</p><p class="text-sm font-bold ${taken ? 'text-emerald-100' : 'text-amber-100'}">${taken ? '今日已記錄服用' : '今日尚未記錄'}</p></div>${history}<div class="flex flex-wrap justify-end gap-2"><button onclick="toggleMedicationTaken(${Number(med.id)})" class="px-3 py-2 rounded-xl ${taken ? 'bg-slate-700' : 'bg-emerald-700'} font-bold text-sm">${taken ? '取消今日紀錄' : '記錄已服用'}</button><button onclick="editPluginEntry('medication',${Number(med.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm">編輯</button><button onclick="deletePluginEntry('medication',${Number(med.id)})" class="px-3 py-2 rounded-xl bg-red-700 font-bold text-sm">刪除</button></div></div>`;
-      }).join('') : '<p class="text-base text-white/90">尚未加入用藥資料。請依照醫療專業人員提供的內容自行填寫。</p>';
-      const edit = pluginEntryBeingEdited('medication');
-      const reminder = edit && edit.reminderMinutes !== undefined ? Number(edit.reminderMinutes) : 0;
-      const form = pluginFormIsOpen('medication') ? `<div class="rounded-2xl bg-black/20 p-3 space-y-2"><p class="text-sm font-bold">請依藥袋或醫療專業人員指示輸入，家庭管家不會提供用藥建議。</p><h4 class="font-black">${edit ? '修改用藥資料' : '新增用藥資料'}</h4><input id="plugin-med-name" type="text" value="${escapeHTML(edit?.name || '')}" placeholder="藥品名稱" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><div class="grid grid-cols-2 gap-2"><input id="plugin-med-member" type="text" value="${escapeHTML(edit?.member || '')}" placeholder="使用家人" class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><input id="plugin-med-dose" type="text" value="${escapeHTML(edit?.dose || '')}" placeholder="份量（自行填寫）" class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/></div><label class="block text-sm font-bold">提醒時間</label><input id="plugin-med-time" type="time" value="${escapeHTML(edit?.time || '')}" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"/><select id="plugin-med-reminder" class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base"><option value="0" ${reminder === 0 ? 'selected' : ''}>準時提醒</option><option value="5" ${reminder === 5 ? 'selected' : ''}>提前 5 分鐘</option><option value="10" ${reminder === 10 ? 'selected' : ''}>提前 10 分鐘</option><option value="30" ${reminder === 30 ? 'selected' : ''}>提前 30 分鐘</option></select><div class="flex gap-2"><button onclick="savePluginEntry('medication')" class="flex-1 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 font-black">${edit ? '儲存修改' : '新增用藥資料'}</button><button onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold">取消</button></div></div>` : '';
-      return `${form}<div class="space-y-2">${list}</div><p class="text-xs font-bold text-white/80">提醒仰賴家庭管家在前景開啟，不能取代醫療指示或 iPhone 背景推播。</p>`;
-    }
-
-    // 🎤 我的卡拉OK歌本擴充模組（KTV操作習慣：字數快選、語種篩選、精選歌單一鍵加入、即時搜尋不中斷輸入）
-    let karaokeFilterLang = '全部';
-    let karaokeFilterChars = '全部';
-    let karaokeSearchQuery = '';
-    let karaokeBatchOpen = false;
-    let karaokeCatalogOpen = false;
-    let karaokePickedSongId = null;
-    let karaokeCompactMode = false;
-
-    const KTV_POPULAR_CATALOG = [
-      { title: '愛拼才會贏', artist: '葉啟田', lang: '台語', mood: '炒熱氣氛', lyricHint: '一時失志不免怨嘆，一時落魄不免膽寒' },
-      { title: '酒後的心聲', artist: '江蕙', lang: '台語', mood: '深情慢歌', lyricHint: '為何乎我醉，乎我醉，乎我醉袂醒' },
-      { title: '車站', artist: '張秀卿', lang: '台語', mood: '拿手招牌', lyricHint: '火車已經到車站，阮的心頭漸漸重' },
-      { title: '志明與春嬌', artist: '五月天', lang: '台語', mood: '開嗓必唱', lyricHint: '志明啊，咱甘有影彼呢甘願' },
-      { title: '愛情限時批', artist: '伍佰 & 萬芳', lang: '男女對唱', mood: '男女對唱', lyricHint: '想要問你敢括會曉，想欲問你敢括會曉' },
-      { title: '有一種悲傷', artist: 'A-Lin', lang: '國語', mood: '深情慢歌', lyricHint: '我愛你，卻不能說，只能放你在心底' },
-      { title: '刻在我心底的名字', artist: '盧廣仲', lang: '國語', mood: '拿手招牌', lyricHint: '刻在我心底的名字，忘記了時間這回事' },
-      { title: '月亮代表我的心', artist: '鄧麗君', lang: '懷舊老歌', mood: '深情慢歌', lyricHint: '你問我愛你有多深，我愛你有幾分' },
-      { title: '甜蜜蜜', artist: '鄧麗君', lang: '懷舊老歌', mood: '開嗓必唱', lyricHint: '甜蜜蜜，你笑得甜蜜蜜' },
-      { title: '千千闋歌', artist: '陳慧嫻', lang: '懷舊老歌', mood: '深情慢歌', lyricHint: '來日縱是千千闋歌，飄於遠方我路過' },
-      { title: '屋頂', artist: '吳宗憲 / 溫嵐', lang: '男女對唱', mood: '男女對唱', lyricHint: '半夜三點鐘，醒來又睡不著' },
-      { title: '你最珍貴', artist: '張學友 / 高慧君', lang: '男女對唱', mood: '男女對唱', lyricHint: '有你陪在我身邊，永遠都不覺得累' },
-      { title: '浪子回頭', artist: '茄子蛋', lang: '台語', mood: '炒熱氣氛', lyricHint: '菸一支一支點，酒一杯一杯乾' },
-      { title: '雙節棍', artist: '周杰倫', lang: '國語', mood: '炒熱氣氛', lyricHint: '快使用雙節棍，哼哼哈兮' }
-    ];
-
-    function countSongTitleChars(title) {
-      const cleaned = String(title || '').replace(/\s+/g, '');
-      return Array.from(cleaned).length;
-    }
-
-    function getFilteredKaraokeSongs(songs) {
-      const q = karaokeSearchQuery.trim().toLowerCase();
-      const qNorm = normalizeSearchText(q);
-      return songs.filter(s => {
-        const matchLang = karaokeFilterLang === '全部' || s.lang === karaokeFilterLang;
-        if (!matchLang) return false;
-        const cCount = countSongTitleChars(s.title);
-        if (karaokeFilterChars !== '全部') {
-          if (karaokeFilterChars === '6字+' && cCount < 6) return false;
-          if (karaokeFilterChars !== '6字+' && String(cCount) !== karaokeFilterChars) return false;
-        }
-        if (!q) return true;
-        const rawHaystack = `${s.title || ''} ${s.artist || ''} ${s.lyricHint || ''} ${s.mood || ''} ${s.lang || ''}`.toLowerCase();
-        if (rawHaystack.includes(q)) return true;
-        if (!qNorm) return false;
-        return normalizeSearchText(rawHaystack).includes(qNorm);
-      });
-    }
-
-    function renderKaraokeSongListHTML(filtered, totalCount) {
-      const q = karaokeSearchQuery.trim();
-      const listHTML = filtered.length ? filtered.map(song => {
-        const charCount = countSongTitleChars(song.title);
-        const ytQuery = encodeURIComponent(`${song.title} ${song.artist || ''} KTV 伴唱`);
-        const ytUrl = `https://www.youtube.com/results?search_query=${ytQuery}`;
-        if (karaokeCompactMode) {
-          return `
-            <div class="rounded-xl bg-black/20 px-3 py-2.5 border border-white/15 flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="px-2 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black shrink-0">${charCount}字</span>
-                  <span class="text-base font-black truncate">《${escapeHTML(song.title)}》</span>
-                  ${song.artist ? `<span class="text-xs font-bold text-white/80 truncate">${escapeHTML(song.artist)}</span>` : ''}
-                </div>
-                ${song.lyricHint ? `<p class="text-xs font-bold text-amber-200 truncate mt-0.5">🎵 ${escapeHTML(song.lyricHint)}</p>` : ''}
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
-                  class="px-2.5 py-1.5 rounded-lg bg-[#FF0000] text-white font-black text-xs whitespace-nowrap">▶️ 伴唱</a>
-                <button type="button" onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-2.5 py-1.5 rounded-lg bg-white/15 font-bold text-xs whitespace-nowrap">編輯</button>
-              </div>
-            </div>
-          `;
-        }
-        return `
-          <div class="rounded-2xl bg-black/20 p-3.5 space-y-2 border border-white/15">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                  <span class="px-2.5 py-0.5 rounded-full bg-white text-slate-950 text-xs font-black whitespace-nowrap">${charCount}字</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-black/35 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.lang || '國語')}</span>
-                  ${song.keyShift && song.keyShift !== '原調' ? `<span class="px-2.5 py-0.5 rounded-full bg-[#FDE047] text-slate-950 text-xs font-black whitespace-nowrap">🎹 ${escapeHTML(song.keyShift)}</span>` : ''}
-                  ${song.mood ? `<span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold whitespace-nowrap">${escapeHTML(song.mood)}</span>` : ''}
-                </div>
-                <h4 class="text-xl font-black break-words">《${escapeHTML(song.title)}》</h4>
-                ${song.artist ? `<p class="text-base font-bold text-white/90">歌手：${escapeHTML(song.artist)}</p>` : ''}
-              </div>
-            </div>
-            ${song.lyricHint ? `
-              <div class="px-3 py-2 rounded-xl bg-black/25 text-sm font-bold text-amber-200">
-                🎵 旋律提示：「${escapeHTML(song.lyricHint)}」
-              </div>
-            ` : ''}
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
-              <a href="${ytUrl}" target="_blank" rel="noopener noreferrer"
-                class="px-3 py-2 rounded-xl bg-[#FF0000] text-white font-black text-sm flex items-center gap-1 whitespace-nowrap active:scale-95">
-                <span>▶️</span><span>YouTube伴唱</span>
-              </a>
-              <div class="flex items-center gap-1.5 ml-auto">
-                <button type="button" onclick="editPluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-white/15 font-bold text-sm whitespace-nowrap">編輯</button>
-                <button type="button" onclick="deletePluginEntry('karaoke',${Number(song.id)})" class="px-3 py-2 rounded-xl bg-red-800/80 font-bold text-sm whitespace-nowrap">刪除</button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('') : `
-        <div class="rounded-2xl bg-black/25 p-3.5 space-y-2.5 border border-white/15">
-          <p class="text-base font-bold text-white/95">歌本裡目前沒有符合「${escapeHTML(q || karaokeFilterLang)}」的歌曲。</p>
-          <div class="flex flex-wrap gap-2">
-            ${q ? `<button type="button" onclick="quickAddSearchedSongToKaraoke()" class="px-3.5 py-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm">＋ 直接把「${escapeHTML(q)}」加入歌本</button>` : ''}
-            <button type="button" onclick="toggleKaraokeCatalog()" class="px-3.5 py-2 rounded-xl bg-white/20 text-white font-black text-sm">🎵 從精選歌單挑選</button>
-          </div>
-        </div>
-      `;
-
-      const catalogHTML = karaokeCatalogOpen ? `
-        <div class="rounded-2xl bg-black/30 p-3.5 space-y-2.5 border border-amber-300/40">
-          <div class="flex items-center justify-between gap-2">
-            <h4 class="font-black text-base text-amber-200">🎵 精選 KTV 歌單（點一下直接加入歌本）</h4>
-            <button type="button" onclick="toggleKaraokeCatalog()" class="text-xs font-black px-2.5 py-1 rounded-lg bg-white/15">收起</button>
-          </div>
-          <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-            ${KTV_POPULAR_CATALOG.map((item, idx) => {
-              const alreadyAdded = (appState.plugins.karaoke?.songs || []).some(s => s.title === item.title);
-              return `
-                <div class="flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2">
-                  <div class="min-w-0 flex-1">
-                    <p class="text-sm font-black truncate">《${escapeHTML(item.title)}》· ${escapeHTML(item.artist)} <span class="text-xs opacity-75">(${countSongTitleChars(item.title)}字)</span></p>
-                    <p class="text-xs text-white/75 truncate">${escapeHTML(item.lang)} · ${escapeHTML(item.mood)}</p>
-                  </div>
-                  <button type="button" onclick="addCatalogSongToKaraoke(${idx})"
-                    class="px-3 py-1.5 rounded-lg text-xs font-black shrink-0 ${alreadyAdded ? 'bg-emerald-600/70 text-white' : 'bg-[#FDE047] text-slate-950'}">
-                    ${alreadyAdded ? '已收錄 ✓' : '+ 加入'}
-                  </button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      ` : '';
-
-      return `
-        <div id="karaoke-result-count" class="flex items-center justify-between px-1 text-xs font-bold text-white/85">
-          <span>顯示 ${filtered.length} / ${totalCount} 首${q ? `（搜尋：「${escapeHTML(q)}」）` : ''}</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="toggleKaraokeCatalog()" class="px-2.5 py-1 rounded-lg bg-amber-400/25 text-amber-200 font-black">
-              ${karaokeCatalogOpen ? '隱藏精選庫' : '挑歌加入'}
-            </button>
-            <button type="button" onclick="toggleKaraokeCompactMode()" class="px-2.5 py-1 rounded-lg bg-black/25 text-white font-black">
-              ${karaokeCompactMode ? '完整卡片' : '精簡清單'}
-            </button>
-          </div>
-        </div>
-        ${catalogHTML}
-        <div id="karaoke-songs-items" class="space-y-2">
-          ${listHTML}
-        </div>
-      `;
-    }
-
-    function renderKaraokeFeature(plugin) {
-      const songs = Array.isArray(plugin.songs) ? plugin.songs : [];
-      const langs = ['全部', '國語', '台語', '男女對唱', '懷舊老歌', '日文/西洋'];
-      const charFilters = ['全部', '2', '3', '4', '5', '6字+'];
-      const filtered = getFilteredKaraokeSongs(songs);
-
-      const pickedSong = karaokePickedSongId !== null
-        ? songs.find(s => Number(s.id) === Number(karaokePickedSongId))
-        : null;
-
-      const edit = pluginEntryBeingEdited('karaoke');
-      const formLang = edit?.lang || '國語';
-      const formKeyShift = edit?.keyShift || '原調';
-      const formMood = edit?.mood || '拿手招牌';
-
-      const formHTML = pluginFormIsOpen('karaoke') ? `
-        <div class="rounded-2xl bg-black/25 p-3.5 space-y-2.5 border border-white/20">
-          <h4 class="font-black text-lg">${edit ? '✏️ 修改歌曲資料' : '➕ 新增我的拿手歌'}</h4>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="plugin-song-title" type="text" value="${escapeHTML(edit?.title || '')}" placeholder="歌名（必填，如：家後）"
-              class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold" />
-            <input id="plugin-song-artist" type="text" value="${escapeHTML(edit?.artist || '')}" placeholder="歌手（如：江蕙）"
-              class="min-w-0 px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold" />
-          </div>
-          <input id="plugin-song-lyric" type="text" value="${escapeHTML(edit?.lyricHint || '')}" placeholder="記憶歌詞 / 副歌提示（防忘記歌名用）"
-            class="w-full px-3 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold" />
-          <div class="grid grid-cols-3 gap-2">
-            <select id="plugin-song-lang" aria-label="語種分類" class="min-w-0 px-2.5 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm font-bold">
-              ${['國語', '台語', '男女對唱', '懷舊老歌', '日文/西洋'].map(l => `<option value="${l}" ${l === formLang ? 'selected' : ''}>${l}</option>`).join('')}
-            </select>
-            <select id="plugin-song-key" aria-label="升降Key" class="min-w-0 px-2.5 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm font-bold">
-              ${['原調', '升 1 Key', '升 2 Key', '降 1 Key', '降 2 Key', '降 3 Key'].map(k => `<option value="${k}" ${k === formKeyShift ? 'selected' : ''}>${k}</option>`).join('')}
-            </select>
-            <select id="plugin-song-mood" aria-label="點歌時機" class="min-w-0 px-2.5 py-3 rounded-xl bg-slate-950 text-white border border-white/30 text-sm font-bold">
-              ${['拿手招牌', '開嗓必唱', '炒熱氣氛', '深情慢歌', '男女對唱'].map(m => `<option value="${m}" ${m === formMood ? 'selected' : ''}>${m}</option>`).join('')}
-            </select>
-          </div>
-          <div class="flex gap-2 pt-1">
-            <button type="button" onclick="savePluginEntry('karaoke')" class="flex-1 px-4 py-3 rounded-xl bg-[#FDE047] text-slate-950 font-black text-base">${edit ? '儲存修改' : '收進歌本'}</button>
-            <button type="button" onclick="cancelPluginForm()" class="px-4 py-3 rounded-xl bg-white/15 font-bold text-base">取消</button>
-          </div>
-        </div>
-      ` : '';
-
-      const batchHTML = karaokeBatchOpen ? `
-        <div class="rounded-2xl bg-black/25 p-3.5 space-y-2.5 border border-white/20">
-          <h4 class="font-black text-lg">📋 整批匯入歌單（一行一首）</h4>
-          <p class="text-xs text-white/85 leading-relaxed">格式範例：<code>追追追 - 黃妃</code> 或只寫歌名 <code>家後</code>，一次可貼上多首！</p>
-          <textarea id="karaoke-batch-textarea" rows="4" placeholder="小酒窩 - 林俊傑&#10;家後 - 江蕙&#10;浪子回頭 - 茄子蛋"
-            class="w-full p-3 rounded-xl bg-slate-950 text-white border border-white/30 text-base font-bold"></textarea>
-          <div class="flex gap-2">
-            <button type="button" onclick="importKaraokeBatch()" class="flex-1 py-2.5 rounded-xl bg-[#10B981] text-white font-black text-base">確認匯入</button>
-            <button type="button" onclick="toggleKaraokeBatch()" class="px-4 py-2.5 rounded-xl bg-white/15 font-bold text-base">關閉</button>
-          </div>
-        </div>
-      ` : '';
-
-      const pickedBannerHTML = pickedSong ? `
-        <div class="rounded-2xl bg-[#FDE047] text-slate-950 p-3.5 shadow-md space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-black bg-slate-950 text-[#FDE047] px-2.5 py-0.5 rounded-full">🎲 管家為您抽選</span>
-            <button type="button" onclick="clearPickedKaraokeSong()" class="text-xs font-black px-2 py-0.5 rounded-lg bg-black/15">關閉</button>
-          </div>
-          <p class="text-xl font-black">《${escapeHTML(pickedSong.title)}》${pickedSong.artist ? ` - ${escapeHTML(pickedSong.artist)}` : ''}（${countSongTitleChars(pickedSong.title)}字）</p>
-          ${pickedSong.lyricHint ? `<p class="text-sm font-bold">🎵 提示：「${escapeHTML(pickedSong.lyricHint)}」</p>` : ''}
-        </div>
-      ` : '';
-
-      return `
-        ${formHTML}
-        ${batchHTML}
-        ${pickedBannerHTML}
-        <!-- 快捷操作列：隨機抽歌 + 精選歌單挑選 / 批次匯入 -->
-        <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" onclick="pickRandomKaraokeSong()"
-            class="py-2.5 px-2 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-            <span>🎲</span><span>抽一首</span>
-          </button>
-          <button type="button" onclick="toggleKaraokeCatalog()"
-            class="py-2.5 px-2 rounded-xl bg-[#10B981] text-white font-black text-sm shadow active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-            <span>🎵</span><span>精選挑歌</span>
-          </button>
-          <button type="button" onclick="toggleKaraokeBatch()"
-            class="py-2.5 px-2 rounded-xl bg-white/20 text-white font-black text-sm active:scale-95 transition flex items-center justify-center gap-1 whitespace-nowrap">
-            <span>📋</span><span>整批匯入</span>
-          </button>
-        </div>
-
-        <!-- 搜尋框：打字/注音選字/語音都不重建整個區塊，避免鍵盤跳掉 -->
-        <div class="relative flex items-center gap-1.5">
-          <input id="karaoke-search-input" type="search" enterkeyhint="search" autocomplete="off"
-            value="${escapeHTML(karaokeSearchQuery)}"
-            oninput="updateKaraokeSearchInPlace(this.value)"
-            oncompositionend="updateKaraokeSearchInPlace(this.value)"
-            onkeydown="if(event.key==='Enter'){ event.preventDefault(); updateKaraokeSearchInPlace(this.value); }"
-            placeholder="🔍 搜歌名、歌手或記得的那句歌詞..."
-            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-950/90 text-white placeholder-white/70 border border-white/35 text-base font-bold focus:outline-none focus:border-[#FDE047]" />
-          <button type="button" onclick="updateKaraokeSearchInPlace(document.getElementById('karaoke-search-input')?.value || '')"
-            class="px-3 py-2.5 rounded-xl bg-[#FDE047] text-slate-950 font-black text-sm shrink-0">查詢</button>
-          <button id="karaoke-clear-btn" type="button" onclick="clearKaraokeSearch()" aria-label="清除搜尋"
-            class="${karaokeSearchQuery ? '' : 'hidden'} px-2.5 py-2.5 rounded-xl bg-white/20 text-white font-black text-sm shrink-0">清除</button>
-        </div>
-
-        <!-- 語種篩選膠囊 -->
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          ${langs.map(l => `
-            <button type="button" onclick="setKaraokeLangFilter('${l}')"
-              class="px-3 py-1.5 rounded-full text-sm font-black whitespace-nowrap transition ${karaokeFilterLang === l ? 'bg-white text-slate-950 shadow' : 'bg-black/25 text-white/90'}">
-              ${l}
-            </button>
-          `).join('')}
-        </div>
-
-        <!-- 仿 KTV 點歌機：字數快速篩選列 -->
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          <span class="text-xs font-black text-white/80 shrink-0">字數：</span>
-          ${charFilters.map(cf => `
-            <button type="button" onclick="setKaraokeCharFilter('${cf}')"
-              class="px-2.5 py-1 rounded-lg text-xs font-black whitespace-nowrap transition ${karaokeFilterChars === cf ? 'bg-[#FDE047] text-slate-950 shadow' : 'bg-black/25 text-white/90'}">
-              ${cf === '全部' ? '全部' : (cf === '6字+' ? '6字以上' : `${cf}字`)}
-            </button>
-          `).join('')}
-        </div>
-
-        <div id="karaoke-song-list-container" class="space-y-2">
-          ${renderKaraokeSongListHTML(filtered, songs.length)}
-        </div>
-      `;
-    }
-
-    const collapsedPlugins = {};
-    function isPluginCollapsed(key) {
-      return Boolean(collapsedPlugins[key]);
-    }
-    function togglePluginCollapse(key) {
-      collapsedPlugins[key] = !collapsedPlugins[key];
-      renderActivePlugins();
-    }
-
-    function normalizeSearchText(str) {
-      return String(str || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
-    }
-
-    function setKaraokeLangFilter(lang) {
-      karaokeFilterLang = lang;
-      renderActivePlugins();
-    }
-
-    function setKaraokeCharFilter(cf) {
-      karaokeFilterChars = cf;
-      renderActivePlugins();
-    }
-
-    function toggleKaraokeCatalog() {
-      karaokeCatalogOpen = !karaokeCatalogOpen;
-      renderActivePlugins();
-    }
-
-    function addCatalogSongToKaraoke(index) {
-      const item = KTV_POPULAR_CATALOG[index];
-      if (!item) return;
-      const plugin = appState.plugins.karaoke;
-      plugin.songs = Array.isArray(plugin.songs) ? plugin.songs : [];
-      if (plugin.songs.some(s => s.title === item.title)) {
-        showToast(`《${item.title}》已經在歌本裡囉`);
-        return;
-      }
-      plugin.songs.unshift({
-        id: Date.now() + index,
-        title: item.title,
-        artist: item.artist,
-        lang: item.lang,
-        keyShift: '原調',
-        mood: item.mood,
-        lyricHint: item.lyricHint
-      });
-      saveState();
-      showToast(`🎤 已將《${item.title}》加入歌本！`);
-    }
-
-    function quickAddSearchedSongToKaraoke() {
-      const q = karaokeSearchQuery.trim();
-      if (!q) return;
-      const plugin = appState.plugins.karaoke;
-      plugin.songs = Array.isArray(plugin.songs) ? plugin.songs : [];
-      plugin.songs.unshift({
-        id: Date.now(),
-        title: q,
-        artist: '',
-        lang: karaokeFilterLang === '全部' ? '國語' : karaokeFilterLang,
-        keyShift: '原調',
-        mood: '拿手招牌',
-        lyricHint: ''
-      });
-      saveState();
-      showToast(`🎤 已把「${q}」加入歌本！`);
-    }
-
-    // 只更新搜尋結果區塊，絕不銷毀搜尋框或中斷手機注音/鍵盤焦點
-    function updateKaraokeSearchInPlace(val) {
-      karaokeSearchQuery = String(val || '');
-      const clearBtn = document.getElementById('karaoke-clear-btn');
-      if (clearBtn) {
-        clearBtn.classList.toggle('hidden', !karaokeSearchQuery.trim());
-      }
-      const listContainer = document.getElementById('karaoke-song-list-container');
-      const songs = Array.isArray(appState.plugins.karaoke?.songs) ? appState.plugins.karaoke.songs : [];
-      if (listContainer) {
-        const filtered = getFilteredKaraokeSongs(songs);
-        listContainer.innerHTML = renderKaraokeSongListHTML(filtered, songs.length);
-      } else {
-        renderActivePlugins();
-      }
-    }
-
-    function clearKaraokeSearch() {
-      karaokeSearchQuery = '';
-      const input = document.getElementById('karaoke-search-input');
-      if (input) {
-        input.value = '';
-        input.focus();
-      }
-      updateKaraokeSearchInPlace('');
-    }
-
-    function toggleKaraokeCompactMode() {
-      karaokeCompactMode = !karaokeCompactMode;
-      renderActivePlugins();
-    }
-
-    function toggleKaraokeBatch() {
-      karaokeBatchOpen = !karaokeBatchOpen;
-      renderActivePlugins();
-    }
-
-    function pickRandomKaraokeSong() {
-      const songs = appState.plugins.karaoke?.songs || [];
-      if (!songs.length) {
-        showToast('歌本還是空的，先新增幾首拿手歌吧！');
-        return;
-      }
-      const pool = karaokeFilterLang === '全部'
-        ? songs
-        : songs.filter(s => s.lang === karaokeFilterLang);
-      const targetList = pool.length ? pool : songs;
-      const chosen = targetList[Math.floor(Math.random() * targetList.length)];
-      karaokePickedSongId = chosen.id;
-      renderActivePlugins();
-      mascotSpeak(`推薦您唱這首：《${chosen.title}》${chosen.artist ? `（${chosen.artist}）` : ''}，共 ${countSongTitleChars(chosen.title)} 個字！`);
-    }
-
-    function clearPickedKaraokeSong() {
-      karaokePickedSongId = null;
-      renderActivePlugins();
-    }
-
-    function importKaraokeBatch() {
-      const raw = document.getElementById('karaoke-batch-textarea')?.value || '';
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (!lines.length) {
-        showToast('請先貼上歌曲清單');
-        return;
-      }
-      const plugin = appState.plugins.karaoke;
-      plugin.songs = Array.isArray(plugin.songs) ? plugin.songs : [];
-      let added = 0;
-      lines.forEach((line, idx) => {
-        const parts = line.split(/\s*[-－—–/／]\s*/);
-        const title = (parts[0] || '').trim();
-        const artist = (parts[1] || '').trim();
-        if (!title) return;
-        const exists = plugin.songs.some(s => s.title.toLowerCase() === title.toLowerCase());
-        if (!exists) {
-          plugin.songs.unshift({
-            id: Date.now() + idx,
-            title,
-            artist,
-            lang: '國語',
-            keyShift: '原調',
-            mood: '拿手招牌',
-            lyricHint: ''
-          });
-          added += 1;
-        }
-      });
-      karaokeBatchOpen = false;
-      saveState();
-      showToast(added ? `🎤 成功匯入 ${added} 首歌曲！` : '清單中的歌曲都已經在歌本裡囉');
-    }
-
-
-    function togglePluginForm(key) {
-      collapsedPlugins[key] = false;
-      if (openPluginFormKey === key && !editingPluginEntry) openPluginFormKey = '';
-      else openPluginFormKey = key;
-      editingPluginEntry = null;
-      renderActivePlugins();
-      if (openPluginFormKey) document.querySelector(`#active-plugins-container input`)?.focus();
-    }
-
-    function editPluginEntry(key, id) {
-      editingPluginEntry = { key, id };
-      openPluginFormKey = key;
-      renderActivePlugins();
-    }
-
-    function cancelPluginForm() {
-      editingPluginEntry = null;
-      openPluginFormKey = '';
-      renderActivePlugins();
-    }
-
-    function savePluginEntry(key) {
-      const plugin = appState.plugins[key];
-      if (!plugin) return;
-      const edit = pluginEntryBeingEdited(key);
-      let list, value;
-      if (key === 'utilities') {
-        list = plugin.bills;
-        value = {
-          title: document.getElementById('plugin-bill-title').value.trim(),
-          amount: Number(document.getElementById('plugin-bill-amount').value || 0),
-          dueDate: document.getElementById('plugin-bill-due').value,
-          repeat: document.getElementById('plugin-bill-repeat').value
-        };
-        if (!value.title || !value.dueDate) { showToast('請填寫帳單名稱和到期日'); return; }
-        if (value.amount < 0 || !Number.isFinite(value.amount)) { showToast('請輸入正確金額'); return; }
-      } else if (key === 'mealplan') {
-        list = plugin.meals;
-        value = {
-          date: document.getElementById('plugin-meal-date').value,
-          title: document.getElementById('plugin-meal-title').value.trim(),
-          ingredients: document.getElementById('plugin-meal-ingredients').value.trim()
-        };
-        if (!value.title) { showToast('請輸入菜單名稱'); return; }
-      } else if (key === 'travel') {
-        list = plugin.trips;
-        value = {
-          title: document.getElementById('plugin-trip-title').value.trim(),
-          date: document.getElementById('plugin-trip-date').value
-        };
-        if (!value.title) { showToast('請輸入旅程名稱'); return; }
-      } else if (key === 'medication') {
-        list = plugin.medications;
-        value = {
-          name: document.getElementById('plugin-med-name').value.trim(),
-          member: document.getElementById('plugin-med-member').value.trim(),
-          dose: document.getElementById('plugin-med-dose').value.trim(),
-          time: document.getElementById('plugin-med-time').value,
-          reminderMinutes: Number(document.getElementById('plugin-med-reminder').value),
-          notifiedDate: '',
-          logs: edit && Array.isArray(edit.logs) ? edit.logs : []
-        };
-        if (!value.name || !value.time) { showToast('請填寫藥品名稱和提醒時間'); return; }
-      } else if (key === 'karaoke') {
-        list = plugin.songs;
-        value = {
-          title: document.getElementById('plugin-song-title').value.trim(),
-          artist: document.getElementById('plugin-song-artist').value.trim(),
-          lyricHint: document.getElementById('plugin-song-lyric').value.trim(),
-          lang: document.getElementById('plugin-song-lang').value,
-          keyShift: document.getElementById('plugin-song-key').value,
-          mood: document.getElementById('plugin-song-mood').value
-        };
-        if (!value.title) { showToast('請填寫歌名'); return; }
-      } else return;
-
-      if (edit) {
-        Object.assign(edit, value);
-        if (key === 'utilities') {
-          const reminder = appState.schedule.find(event => event.sourceKey === `bill-${edit.id}` && !event.done);
-          if (reminder) {
-            reminder.title = `繳費：${edit.title}`;
-            reminder.datetime = `${edit.dueDate}T09:00`;
-            reminder.time = reminder.datetime;
-            reminder.notifiedFor = null;
-          }
-        }
-      }
-      else list.unshift({ id: Date.now(), ...value, ...(key === 'utilities' ? { paid: false, history: [] } : key === 'mealplan' ? { done: false } : key === 'travel' ? { items: [] } : {}) });
-      editingPluginEntry = null;
-      openPluginFormKey = '';
-      saveState();
-      showToast(edit ? '資料已更新' : '已新增資料');
-    }
-
-    function deletePluginEntry(key, id) {
-      const plugin = appState.plugins[key];
-      if (!plugin) return;
-      const list = key === 'utilities' ? plugin.bills
-        : key === 'mealplan' ? plugin.meals
-          : key === 'travel' ? plugin.trips
-            : key === 'karaoke' ? plugin.songs
-              : plugin.medications;
-      const item = list.find(entry => Number(entry.id) === Number(id));
-      if (!item || !confirm(`確定刪除「${item.title || item.name}」嗎？`)) return;
-      const index = list.findIndex(entry => Number(entry.id) === Number(id));
-      list.splice(index, 1);
-      if (key === 'utilities') {
-        appState.schedule = appState.schedule.filter(event => event.sourceKey !== `bill-${id}`);
-      }
-      if (editingPluginEntry && editingPluginEntry.key === key && Number(editingPluginEntry.id) === Number(id)) cancelPluginForm();
-      saveState();
-      showToast('已刪除');
-    }
-
-    function deleteLegacyPluginNote(key, index) {
-      const notes = appState.plugins[key]?.legacyNotes;
-      if (!Array.isArray(notes) || !notes[index]) return;
-      if (!confirm('確定移除這筆舊版備註嗎？')) return;
-      notes.splice(index, 1);
-      saveState();
-    }
-
-    function localDateKey(date = new Date()) {
-      const pad = value => String(value).padStart(2, '0');
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    }
-
-    function formatPluginDate(value) {
-      const date = new Date(`${value}T12:00:00`);
-      return Number.isNaN(date.getTime()) ? escapeHTML(value) : new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric' }).format(date);
-    }
-
-    function advanceBillDate(dateString, repeat) {
-      const [year, month, day] = dateString.split('-').map(Number);
-      const targetMonth = new Date(year, month - 1 + (repeat === 'monthly' ? 1 : 12), 1);
-      const lastDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
-      const pad = value => String(value).padStart(2, '0');
-      return `${targetMonth.getFullYear()}-${pad(targetMonth.getMonth() + 1)}-${pad(Math.min(day, lastDay))}`;
-    }
-
-    function toggleBillPaid(id) {
-      const plugin = appState.plugins.utilities;
-      const bill = plugin.bills.find(item => Number(item.id) === Number(id));
-      if (!bill) return;
-      if (bill.repeat && bill.repeat !== 'none' && !bill.paid) {
-        bill.history = Array.isArray(bill.history) ? bill.history : [];
-        bill.history.unshift({ dueDate: bill.dueDate, paidAt: new Date().toISOString(), amount: bill.amount });
-        bill.dueDate = advanceBillDate(bill.dueDate, bill.repeat);
-        const event = appState.schedule.find(item => item.sourceKey === `bill-${bill.id}` && !item.done);
-        if (event) {
-          event.title = `繳費：${bill.title}`;
-          event.datetime = `${bill.dueDate}T09:00`;
-          event.time = event.datetime;
-          event.done = false;
-          event.notifiedFor = null;
-        }
-        bill.scheduleId = null;
-      } else if (bill.paid) bill.paid = false;
-      else {
-        bill.paid = true;
-        bill.history = Array.isArray(bill.history) ? bill.history : [];
-        bill.history.unshift({ dueDate: bill.dueDate, paidAt: new Date().toISOString(), amount: bill.amount });
-      }
-      if (bill.paid) {
-        const event = appState.schedule.find(item => item.sourceKey === `bill-${bill.id}` && !item.done);
-        if (event) event.done = true;
-      }
-      saveState();
-    }
-
-    function addBillReminder(id) {
-      const bill = appState.plugins.utilities.bills.find(item => Number(item.id) === Number(id));
-      if (!bill || !bill.dueDate) return;
-      const existing = appState.schedule.find(event => event.sourceKey === `bill-${bill.id}` && !event.done);
-      if (existing) { showToast('這筆帳單已加入提醒'); return; }
-      appState.schedule.unshift({
-        id: Date.now(), title: `繳費：${bill.title}`, datetime: `${bill.dueDate}T09:00`, time: `${bill.dueDate}T09:00`,
-        tag: '繳費', reminderMinutes: 1440, done: false, notifiedFor: null, sourceKey: `bill-${bill.id}`
-      });
-      bill.scheduleId = appState.schedule[0].id;
-      saveState();
-      showToast('已加入家庭行事曆（到期日前一天提醒）');
-    }
-
-    function addMealIngredientsToShopping(id) {
-      const meal = appState.plugins.mealplan.meals.find(item => Number(item.id) === Number(id));
-      if (!meal || !meal.ingredients) { showToast('這道菜還沒有填寫食材'); return; }
-      const ingredients = meal.ingredients.split(/[，,、\n]/).map(item => item.trim()).filter(Boolean);
-      let added = 0;
-      ingredients.forEach(text => {
-        if (!appState.shopping.some(item => item.text.toLowerCase() === text.toLowerCase() && !item.done)) {
-          appState.shopping.unshift({ id: Date.now() + added, text, category: '晚餐食材', done: false });
-          added += 1;
-        }
-      });
-      saveState();
-      showToast(added ? `已加入 ${added} 項食材到採買清單` : '食材已在採買清單中');
-    }
-
-    function toggleMealDone(id) {
-      const meal = appState.plugins.mealplan.meals.find(item => Number(item.id) === Number(id));
-      if (!meal) return;
-      meal.done = !meal.done;
-      saveState();
-    }
-
-    function addTripItem(tripId) {
-      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
-      const input = document.getElementById(`trip-item-${tripId}`);
-      const text = input?.value.trim();
-      if (!trip || !text) return;
-      trip.items = Array.isArray(trip.items) ? trip.items : [];
-      const assignee = document.getElementById(`trip-assignee-${tripId}`)?.value || '';
-      trip.items.unshift({ id: Date.now(), text, assignee, done: false });
-      saveState();
-    }
-
-    function toggleTripItem(tripId, itemId) {
-      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
-      const item = trip?.items?.find(entry => Number(entry.id) === Number(itemId));
-      if (!item) return;
-      item.done = !item.done;
-      saveState();
-    }
-
-    function deleteTripItem(tripId, itemId) {
-      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
-      if (!trip) return;
-      trip.items = (trip.items || []).filter(item => Number(item.id) !== Number(itemId));
-      saveState();
-    }
-
-    function editTripItem(tripId, itemId) {
-      const trip = appState.plugins.travel.trips.find(item => Number(item.id) === Number(tripId));
-      const item = trip?.items?.find(entry => Number(entry.id) === Number(itemId));
-      if (!item) return;
-      const updated = prompt('修改打包項目：', item.text);
-      if (updated === null) return;
-      if (!updated.trim()) { showToast('項目不能留白'); return; }
-      item.text = updated.trim();
-      saveState();
-    }
-
-    function editTripItemAssignment(tripId, itemId) {
-      const trip = appState.plugins.travel.trips.find(entry => Number(entry.id) === Number(tripId));
-      const item = trip?.items?.find(entry => Number(entry.id) === Number(itemId));
-      if (!item) return;
-      const names = ['全家', ...(appState.contacts || []).filter(contact => !isEmergencyHotline(contact)).map(contact => contact.name)];
-      const updated = prompt(`輸入負責家人名稱（可用：${names.join('、')}）`, item.assignee || '');
-      if (updated === null) return;
-      item.assignee = updated.trim();
-      saveState();
-    }
-
-    function cloneTravelTrip(id) {
-      const trip = appState.plugins.travel.trips.find(entry => Number(entry.id) === Number(id));
-      if (!trip) return;
-      appState.plugins.travel.trips.unshift({
-        id: Date.now(),
-        title: `${trip.title}（複製）`,
-        date: '',
-        items: (trip.items || []).map(item => ({ id: Date.now() + Math.floor(Math.random() * 10000), text: item.text, assignee: item.assignee || '', done: false }))
-      });
-      saveState();
-      showToast('已複製打包清單，可再修改旅程日期');
-    }
-
-    function medicationTakenToday(medication) {
-      const today = localDateKey();
-      return (medication.logs || []).some(log => log.date === today);
-    }
-
-    function toggleMedicationTaken(id) {
-      const med = appState.plugins.medication.medications.find(item => Number(item.id) === Number(id));
-      if (!med) return;
-      med.logs = Array.isArray(med.logs) ? med.logs : [];
-      const today = localDateKey();
-      const index = med.logs.findIndex(log => log.date === today);
-      if (index >= 0) med.logs.splice(index, 1);
-      else med.logs.unshift({ date: today, takenAt: new Date().toISOString() });
-      saveState();
-    }
-
-    /**
-     * ============================================================================
-     * 資料備份匯出與還原 (使用 document.execCommand('copy') 確保相容性)
-     * ============================================================================
-     */
-    let backupRestoreCandidate=null;
-    function exportBackupData(){const payload={app:'family-butler',version:2,exportedAt:new Date().toISOString(),data:appState};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='family-butler-backup-'+localDateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast('備份檔已下載，請存放在安全位置');}
-    function promptImportBackup(){const box=document.getElementById('import-box');if(box)box.classList.toggle('hidden')}
-    function previewBackupFile(file){if(!file)return;file.text().then(text=>parseBackupCandidate(text)).catch(()=>showToast('無法讀取備份檔'))}
-    function executeImportBackup(){const el=document.getElementById('import-textarea');if(el)parseBackupCandidate(el.value.trim())}
-    function parseBackupCandidate(raw){try{const obj=JSON.parse(raw);const data=obj&&obj.data?obj.data:obj;if(!data||!Array.isArray(data.shopping)||!Array.isArray(data.expenses))throw Error('format');backupRestoreCandidate=data;const box=document.getElementById('backup-preview'),label=document.getElementById('backup-preview-text');if(box&&label){label.textContent='備份預覽：採買 '+data.shopping.length+' 項、提醒 '+(data.schedule||[]).length+' 項、支出 '+data.expenses.length+' 筆。確認後將以備份資料取代此裝置資料。';box.classList.remove('hidden')}else if(confirm('備份格式正確。要還原並取代這台裝置的資料嗎？'))confirmBackupRestore()}catch(e){showToast('備份格式無效或內容不完整')}}
-    function confirmBackupRestore(){if(!backupRestoreCandidate)return;const d=backupRestoreCandidate;appState={...DEFAULT_STATE,...d,expenses:d.expenses.map(normalizeExpenseRecord),inventory:Array.isArray(d.inventory)?d.inventory:[],monthlyBudgets:d.monthlyBudgets||{},accessibility:{...DEFAULT_STATE.accessibility,...(d.accessibility||{})},plugins:normalizePlugins(d.plugins||{})};saveState();applyTheme(appState.theme);applyAccessibilitySettings();renderPluginToggles();backupRestoreCandidate=null;const box=document.getElementById('backup-preview');if(box)box.classList.add('hidden');closeModal('extensions-modal');showToast('家庭資料已還原')}
-    function cancelBackupRestore(){backupRestoreCandidate=null;const box=document.getElementById('backup-preview');if(box)box.classList.add('hidden');const input=document.getElementById('backup-file-input');if(input)input.value=''}
-
-    /**
-     * ============================================================================
-     * 通用 UI 輔助函式 (彈窗、吐司通知、XSS防護)
-     * ============================================================================
-     */
-    function openModal(modalId) {
-      if (modalId === 'extensions-modal') {
-        renderPluginToggles();
-      }
-      document.getElementById(modalId).classList.remove('hidden');
-    }
-
-    function closeModal(modalId) {
-      document.getElementById(modalId).classList.add('hidden');
-    }
-
-    let toastTimer = null;
-    function showToast(msg) {
-      const box = document.getElementById('toast-box');
-      const text = document.getElementById('toast-text');
-      text.textContent = msg;
-      box.classList.remove('opacity-0', '-translate-y-2');
-      box.classList.add('opacity-100', 'translate-y-0');
-
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        box.classList.remove('opacity-100', 'translate-y-0');
-        box.classList.add('opacity-0', '-translate-y-2');
-      }, 5000);
-    }
-
-    function escapeHTML(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function applyAccessibilitySettings(){const a=appState.accessibility||{};document.documentElement.style.fontSize=(16*(Number(a.fontScale)||1))+'px';document.body.classList.toggle('a11y-high-contrast',!!a.highContrast);document.body.classList.toggle('a11y-reduce-motion',!!a.reduceMotion);const f=document.getElementById('a11y-font-scale');if(f)f.value=String(a.fontScale||1);const c=document.getElementById('a11y-contrast');if(c)c.checked=!!a.highContrast;const m=document.getElementById('a11y-motion');if(m)m.checked=!!a.reduceMotion;} function updateAccessibilitySetting(k,v){appState.accessibility={...DEFAULT_STATE.accessibility,...appState.accessibility,[k]:v};saveState();applyAccessibilitySettings();}
-    // 視窗載入初始化
-    window.addEventListener('DOMContentLoaded', () => {
-      initDateDisplay();
-      applyTheme(appState.theme);
-      applyAccessibilitySettings();
-      renderHomeSummaries();
-      renderActivePlugins();
-      generateAppleTouchIcon();
-      if ('serviceWorker' in navigator && location.protocol === 'https:') {
-        navigator.serviceWorker.register('./sw.js')
-          .then(registration => {
-            scheduleServiceWorker = registration;
-            if ('Notification' in window && Notification.permission === 'granted') startScheduleNotificationChecks();
-          })
-          .catch(error => console.error('Service Worker 註冊失敗:', error));
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && 'Notification' in window && Notification.permission === 'granted') {
-            startScheduleNotificationChecks();
-          }
-        });
-      }
-    });
-  </script>
 </body>
 </html>
