@@ -182,6 +182,27 @@
       margin: 0;
       padding: 0;
     }
+
+    /* 字體級距動態變數與高可讀性無障礙強化 */
+    :root {
+      --ui-scale: 1;
+    }
+
+    html {
+      font-size: calc(16px * var(--ui-scale));
+    }
+
+    /* 確保焦點輪廓清晰（鍵盤與輔助操作友好） */
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 3px solid #FDE047;
+      outline-offset: 2px;
+    }
+
+    /* 防止關鍵按鈕文字直排折行 */
+    .btn-nowrap {
+      white-space: nowrap !important;
+      word-break: keep-all !important;
+    }
   </style>
 </head>
 <body class="theme-dark">
@@ -193,24 +214,30 @@
       <span id="today-date" class="text-base sm:text-lg font-bold tracking-wide">載入日期中...</span>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- 字體大小切換按鈕（標準字 / 特大字） -->
+      <button id="font-scale-btn" onclick="toggleFontScale()" aria-label="切換字體大小"
+        class="btn-nowrap px-2.5 sm:px-3 py-2 rounded-2xl font-black text-sm sm:text-base flex items-center gap-1 bg-[#10B981] text-white shadow-md active:scale-95 transition">
+        <span id="font-scale-label">特大字</span>
+      </button>
+
       <!-- 主題切換按鈕（高彩暗黑 / 陽光鮮亮） -->
       <button id="theme-toggle-btn" onclick="toggleTheme()" aria-label="切換色彩模式"
-        class="px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md active:scale-95 transition">
+        class="btn-nowrap px-2.5 sm:px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md active:scale-95 transition">
         <span id="theme-icon">☀️</span>
         <span id="theme-label">亮彩</span>
       </button>
 
       <!-- 未來擴充中心按鈕 -->
       <button onclick="openModal('extensions-modal')"
-        class="px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1.5 bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-white shadow-md active:scale-95 transition">
+        class="btn-nowrap px-2.5 sm:px-3 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-1 bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-white shadow-md active:scale-95 transition">
         <span>🧩</span>
         <span>擴充</span>
       </button>
 
       <!-- iPhone 加入主畫面教學按鈕 (?) -->
       <button onclick="openModal('ios-guide-modal')" aria-label="iPhone安裝教學"
-        class="w-10 h-10 rounded-2xl font-black text-lg flex items-center justify-center bg-[#0EA5E9] text-white shadow-md active:scale-95 transition">
+        class="w-10 h-10 rounded-2xl font-black text-lg flex items-center justify-center bg-[#0EA5E9] text-white shadow-md shrink-0 active:scale-95 transition">
         ?
       </button>
     </div>
@@ -273,8 +300,8 @@
         <h2 class="text-xl font-black tracking-wide flex items-center gap-2">
           <span class="text-2xl">🏠</span> 核心家庭功能
         </h2>
-        <span class="text-sm font-bold px-3 py-1 rounded-full bg-[#10B981]/20 text-[#10B981]">
-          點擊卡片開啟管理
+        <span class="btn-nowrap text-sm font-bold px-3 py-1 rounded-full bg-[#10B981]/20 text-[#10B981] shrink-0">
+          點擊開啟
         </span>
       </div>
 
@@ -464,15 +491,23 @@
           <p class="text-sm leading-relaxed" style="color: var(--text-muted);">
             所有紀錄均安全儲存在您的手機本地端。您可隨時匯出備份碼保存到「iPhone 備忘錄」或 LINE 群組中。
           </p>
-          <div class="grid grid-cols-2 gap-3 pt-1">
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
             <button onclick="exportBackupData()"
-              class="py-3 px-4 rounded-2xl font-bold text-base bg-[#10B981] text-white shadow active:scale-95 transition">
+              class="btn-nowrap py-3 px-3 rounded-2xl font-bold text-base bg-[#10B981] text-white shadow active:scale-95 transition">
               📋 複製備份碼
             </button>
             <button onclick="promptImportBackup()"
-              class="py-3 px-4 rounded-2xl font-bold text-base bg-[#3B82F6] text-white shadow active:scale-95 transition">
+              class="btn-nowrap py-3 px-3 rounded-2xl font-bold text-base bg-[#3B82F6] text-white shadow active:scale-95 transition">
               📥 貼上還原碼
             </button>
+            <button onclick="downloadBackupFile()"
+              class="btn-nowrap py-3 px-3 rounded-2xl font-bold text-base bg-[#059669] text-white shadow active:scale-95 transition">
+              💾 下載備份檔
+            </button>
+            <label class="btn-nowrap py-3 px-3 rounded-2xl font-bold text-base bg-[#6366F1] text-white shadow active:scale-95 transition flex items-center justify-center cursor-pointer">
+              <span>📂 選檔還原</span>
+              <input type="file" accept=".json,application/json" onchange="importBackupFromFile(event)" class="hidden" />
+            </label>
           </div>
           <!-- 匯入貼上區塊（預設隱藏） -->
           <div id="import-box" class="hidden space-y-2 pt-2">
@@ -599,6 +634,7 @@
     // 預設初始資料（讓初次開啟就有豐富實用的家庭範例）
     const DEFAULT_STATE = {
       theme: 'dark', // 'dark' 或 'light'
+      fontScale: 'normal', // 'normal' (100%) 或 'large' (114%)
       navApp: 'apple', // 'apple' (Apple 地圖) 或 'google' (Google 地圖)
       callApp: 'phone', // 'phone' (一般電話) 或 'line' (LINE 通話)
       shopping: [
@@ -811,6 +847,23 @@
         iconEl.textContent = '🌙';
         labelEl.textContent = '深邃';
       }
+    }
+
+
+    function applyFontScale(scale) {
+      const isLarge = scale === 'large';
+      document.documentElement.style.setProperty('--ui-scale', isLarge ? '1.14' : '1');
+      const labelEl = document.getElementById('font-scale-label');
+      if (labelEl) {
+        labelEl.textContent = isLarge ? '標準字' : '特大字';
+      }
+    }
+
+    function toggleFontScale() {
+      appState.fontScale = appState.fontScale === 'large' ? 'normal' : 'large';
+      applyFontScale(appState.fontScale);
+      saveState();
+      showToast(appState.fontScale === 'large' ? '🔍 已切換為特大字體模式' : '已恢復標準字體大小');
     }
 
     function toggleTheme() {
@@ -1568,6 +1621,7 @@ ${event.tag || '家庭提醒'}`);
       { label: '紅色', value: 'from-[#FF3B30] to-[#DC2626]' }
     ];
     let editingContactId = null;
+    let contactSearchQuery = '';
     let draftContactLocation = {
       lat: null,
       lng: null,
@@ -1670,6 +1724,36 @@ ${event.tag || '家庭提醒'}`);
       return `${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     }
 
+
+    function updateContactSearchInPlace(val) {
+      contactSearchQuery = String(val || '');
+      const clearBtn = document.getElementById('contact-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !contactSearchQuery.trim());
+      const nameVal = document.getElementById('new-contact-name')?.value || '';
+      const roleVal = document.getElementById('new-contact-role')?.value || '';
+      const phoneVal = document.getElementById('new-contact-phone')?.value || '';
+      const lineIdVal = document.getElementById('new-contact-lineid')?.value || '';
+      const addrVal = document.getElementById('new-contact-address')?.value || '';
+      const landmarkVal = document.getElementById('new-contact-landmark')?.value || '';
+      openModule('contacts');
+      const input = document.getElementById('contact-search-input');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+      if (document.getElementById('new-contact-name')) document.getElementById('new-contact-name').value = nameVal;
+      if (document.getElementById('new-contact-role')) document.getElementById('new-contact-role').value = roleVal;
+      if (document.getElementById('new-contact-phone')) document.getElementById('new-contact-phone').value = phoneVal;
+      if (document.getElementById('new-contact-lineid')) document.getElementById('new-contact-lineid').value = lineIdVal;
+      if (document.getElementById('new-contact-address')) document.getElementById('new-contact-address').value = addrVal;
+      if (document.getElementById('new-contact-landmark')) document.getElementById('new-contact-landmark').value = landmarkVal;
+    }
+
+    function clearContactSearch() {
+      contactSearchQuery = '';
+      openModule('contacts');
+    }
+
     function scrollToNewContactForm() {
       if (editingContactId !== null) {
         editingContactId = null;
@@ -1688,7 +1772,11 @@ ${event.tag || '家庭提醒'}`);
     function renderContactsModuleHTML() {
       const navApp = appState.navApp === 'google' ? 'google' : 'apple';
       const callApp = appState.callApp === 'line' ? 'line' : 'phone';
-      const listHTML = appState.contacts.map(c => {
+      const cq = contactSearchQuery.trim().toLowerCase();
+      const filteredContacts = cq
+        ? appState.contacts.filter(c => `${c.name || ''} ${c.role || ''} ${c.phone || ''} ${c.address || ''} ${c.landmarkNote || ''}`.toLowerCase().includes(cq))
+        : appState.contacts;
+      const listHTML = filteredContacts.map(c => {
         const phoneLink = String(c.phone || '').replace(/[^+\d]/g, '');
         const color = CONTACT_COLORS.some(option => option.value === c.color)
           ? c.color
@@ -1874,9 +1962,20 @@ ${event.tag || '家庭提醒'}`);
             class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#EC4899] to-[#F43F5E] text-white font-black text-lg shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2 whitespace-nowrap">
             <span>＋</span><span>新增聯絡人 / 設定住處</span>
           </button>
+
+          <div class="flex items-center gap-1.5">
+            <input id="contact-search-input" type="search" value="${escapeHTML(contactSearchQuery)}"
+              oninput="updateContactSearchInPlace(this.value)"
+              placeholder="🔍 搜尋家人姓名、電話或住處地址..."
+              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/20 text-base font-bold focus:outline-none focus:border-[#FDE047]" />
+            <button id="contact-search-clear" type="button" onclick="clearContactSearch()"
+              class="${contactSearchQuery ? '' : 'hidden'} px-3 py-2.5 rounded-xl bg-white/15 text-sm font-black shrink-0 whitespace-nowrap">
+              清除
+            </button>
+          </div>
         </div>
 
-        <div class="space-y-3">
+        <div id="contacts-list-wrapper" class="space-y-3">
           ${listHTML || '<p class="text-center py-6 opacity-70 font-bold">目前沒有聯絡人，新增一位吧！</p>'}
         </div>
 
@@ -3535,6 +3634,51 @@ ${event.tag || '家庭提醒'}`);
       document.body.removeChild(tempInput);
     }
 
+
+    function downloadBackupFile() {
+      try {
+        const jsonStr = JSON.stringify(appState, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = localDateKey();
+        a.href = url;
+        a.download = `家庭管家備份_${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('💾 已下載家庭管家備份檔！');
+      } catch (e) {
+        showToast('下載備份檔失敗，請改用「複製備份碼」');
+      }
+    }
+
+    function importBackupFromFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.shopping && parsed.expenses) {
+            appState = { ...DEFAULT_STATE, ...parsed, plugins: normalizePlugins(parsed.plugins || {}) };
+            saveState();
+            applyTheme(appState.theme);
+            applyFontScale(appState.fontScale);
+            renderPluginToggles();
+            closeModal('extensions-modal');
+            showToast('🎉 已從備份檔成功還原所有家庭資料！');
+          } else {
+            showToast('此檔案不是有效的家庭管家備份檔');
+          }
+        } catch (err) {
+          showToast('讀取備份檔失敗，請確認檔案未損毀');
+        }
+      };
+      reader.readAsText(file);
+    }
+
     function promptImportBackup() {
       const box = document.getElementById('import-box');
       box.classList.toggle('hidden');
@@ -3549,6 +3693,7 @@ ${event.tag || '家庭提醒'}`);
           appState = { ...DEFAULT_STATE, ...parsed, plugins: normalizePlugins(parsed.plugins || {}) };
           saveState();
           applyTheme(appState.theme);
+          applyFontScale(appState.fontScale);
           renderPluginToggles();
           closeModal('extensions-modal');
           showToast('🎉 家庭資料已成功還原！');
@@ -3603,7 +3748,13 @@ ${event.tag || '家庭提醒'}`);
     window.addEventListener('DOMContentLoaded', () => {
       initDateDisplay();
       applyTheme(appState.theme);
+      applyFontScale(appState.fontScale);
       renderHomeSummaries();
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          ['photo-preview-modal', 'module-modal', 'extensions-modal', 'quick-add-modal', 'ios-guide-modal'].forEach(closeModal);
+        }
+      });
       renderActivePlugins();
       generateAppleTouchIcon();
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
