@@ -3232,6 +3232,18 @@ ${event.tag || '家庭提醒'}`);
       editingPluginEntry = { key, id };
       openPluginFormKey = key;
       renderActivePlugins();
+      setTimeout(() => {
+        const container = document.getElementById('active-plugins-container');
+        const targetEl = (key === 'karaoke' && document.getElementById('plugin-song-title'))
+          || container?.querySelector('input, select, textarea')
+          || container?.querySelector('h4');
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (typeof targetEl.focus === 'function') {
+            targetEl.focus({ preventScroll: true });
+          }
+        }
+      }, 80);
     }
 
     function cancelPluginForm() {
